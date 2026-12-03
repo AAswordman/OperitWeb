@@ -146,11 +146,11 @@ GET /market/v2/entries/{shard}.json
 
 ```json
 {
-  "logoUrl": "https://repository-images.githubusercontent.com/123456/01234567-89ab-cdef-0123-456789abcdef"
+  "logoUrl": "https://github.com/pub/OperitForge/releases/download/package-demo-v1.0.0/demo-v1.0.0.logo.svg"
 }
 ```
 
-Worker 不提供 Logo 上传、托管或修改接口，也不会要求发布、更新或新版本请求传递 `logoUrl` 或 Logo 文件。发布时 Worker 读取 GitHub 仓库页面的 `og:image`，仅接受 GitHub 自定义 Social preview 返回的 `repository-images.githubusercontent.com` URL；如果仓库没有自定义 Social preview，就省略 `logoUrl`，不使用 `opengraph.githubassets.com` 默认信息卡。管理员可通过 `POST /market/v2/admin/social-previews/refresh` 重新扫描已有条目的仓库并刷新已存在的自定义 Social preview。客户端只需读取并渲染 URL，支持 SVG、PNG、JPG/JPEG、WebP；不得调用或保留 `POST /market/v2/logos`。
+Worker 不提供 Logo 上传、托管或修改接口，也不会要求发布、更新或新版本请求传递 `logoUrl` 或 Logo 文件。Artifact 类 entry（`script` / `package`）的 Logo 是发布页随插件包一起上传到同一个 GitHub Release 的第二个资产，命名为 `<插件包资产名去掉扩展名>.logo.<svg|png|jpg|jpeg|webp>`，单个文件不超过 512 KiB。Worker 校验 Release 时读取同一份资产列表：存在这样的资产就用它的下载地址作为 `logoUrl`；不存在时沿用仓库自定义 Social preview（`repository-images.githubusercontent.com`）；两者都没有就省略 `logoUrl`，不使用 `opengraph.githubassets.com` 默认信息卡。Repo 类 entry（`skill` / `mcp`）仍只读取仓库自定义 Social preview。管理员可通过 `POST /market/v2/admin/social-previews/refresh` 为已有条目补齐：按每个条目最近一次提交的版本所属 Release 查找 Logo 资产，找不到时保持原值；无法访问的 Release 计入返回的 `failed`，不中断其余条目。客户端只需读取并渲染 URL，支持 SVG、PNG、JPG/JPEG、WebP；不得调用或保留 `POST /market/v2/logos`。
 
 管理员可通过 `POST /market/v2/admin/cleanup-generated-logos` 清理历史投影中错误的 `opengraph.githubassets.com` 地址；该操作只删除错误的 `logoUrl` 字段，不影响其他数据，也不删除 `repository-images.githubusercontent.com` 自定义图。
 ### 评论分页

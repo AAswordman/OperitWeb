@@ -1,8 +1,30 @@
 import { MarketError } from './shared.js';
-import type { MarketEnv } from './types.js';
+import type { GitHubReleaseAssetInfo, MarketEnv } from './types.js';
 
 const GITHUB_API_BASE = 'https://api.github.com';
 const GITHUB_USER_AGENT = 'operit-market-v2';
+
+/** Largest release asset indexed as an artifact logo, the bound the publisher enforces when uploading it. */
+export const ARTIFACT_LOGO_MAX_BYTES = 512 * 1024;
+const ARTIFACT_LOGO_EXTENSIONS: readonly string[] = ['svg', 'png', 'jpg', 'jpeg', 'webp'];
+
+/**
+ * Names of the assets that may carry the logo published beside `artifactAssetName`:
+ * the artifact without its extension, then `.logo.` and an image extension.
+ */
+export function artifactLogoAssetNames(artifactAssetName: string): string[] {
+  const base = String(artifactAssetName || '').trim().replace(/\.[^.]+$/, '');
+  return ARTIFACT_LOGO_EXTENSIONS.map((extension) => `${base}.logo.${extension}`);
+}
+
+/** Finds the logo asset published beside `artifactAssetName` in one GitHub release. */
+export function findArtifactLogoAsset(assets: GitHubReleaseAssetInfo[], artifactAssetName: string): GitHubReleaseAssetInfo | undefined {
+  for (const name of artifactLogoAssetNames(artifactAssetName)) {
+    const asset = assets.find((candidate) => candidate.name === name);
+    if (asset && (asset.size === undefined || asset.size <= ARTIFACT_LOGO_MAX_BYTES)) return asset;
+  }
+  return undefined;
+}
 
 let githubTokenCache: { token: string; expiresAt: number } = { token: '', expiresAt: 0 };
 
