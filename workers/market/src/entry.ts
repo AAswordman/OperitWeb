@@ -1,5 +1,5 @@
 import { assertAuthorActive, requireAdminToken, requireReviewToken, requireSession, rotateReviewAgentKey, upsertAuthorFromGithubOwner, upsertAuthorFromSession, type MarketAuthor, type MarketSession } from './auth.js';
-import { githubApiFetch, githubRepositorySocialPreviewUrl } from './github.js';
+import { findArtifactLogoAsset, githubApiFetch, githubRepositorySocialPreviewUrl } from './github.js';
 import { validateArtifactApiVersion } from './apiVersion.js';
 import {
   DEFAULT_PROOF_TTL_SECONDS,
@@ -234,7 +234,7 @@ async function publishRepoEntry(env: MarketEnv, store: MarketStore, publisher: M
 
 async function publishArtifactEntry(env: MarketEnv, store: MarketStore, session: MarketSession, publisher: MarketAuthor, type: string, title: string, description: string, detail: string | undefined, categoryId: string | undefined, allowPublicUpdates: boolean, versionInput: VersionInput, body: Record<string, unknown>, timing: PublishTimingLog): Promise<JsonObject> {
   const artifact = await measurePublishPhase(timing, 'artifact.validate-github-release', () => validateArtifactVersion(env, session, body));
-  const logoUrl = await measurePublishPhase(timing, 'artifact.social-preview', () => getGithubSocialPreview(env, artifact.asset.ghOwner, artifact.asset.ghRepo));
+  const logoUrl = await measurePublishPhase(timing, 'artifact.logo', () => artifactEntryLogoUrl(env, artifact.logoUrl, artifact.asset.ghOwner, artifact.asset.ghRepo));
   const projectVersions = await measurePublishPhase(timing, 'artifact.list-project-versions', () => store.d1.listVersionsForArtifactProjectKey(artifact.projectId));
   await measurePublishPhase(timing, 'artifact.assert-version', () => assertVersionGreaterThanExisting(versionInput.version, projectVersions));
   const existingVersion = projectVersions[0];
@@ -365,7 +365,7 @@ async function handleNewVersion(request: Request, env: MarketEnv): Promise<JsonO
   if (isArtifactType(text(entry.type))) {
     const artifact = await validateArtifactVersion(env, session, body);
     versionInput = { ...versionInput, runtimePackageId: artifact.runtimePackageId };
-    const logoUrl = await getGithubSocialPreview(env, artifact.asset.ghOwner, artifact.asset.ghRepo);
+    const logoUrl = await artifactEntryLogoUrl(env, artifact.logoUrl, artifact.asset.ghOwner, artifact.asset.ghRepo);
     objects.push({ kind: 'Asset' as const, operation: 'create' as const, id: `asset-${versionId}-${artifact.asset.assetName.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`, value: { id: `asset-${versionId}-${artifact.asset.assetName.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}`, versionId, kind: artifact.asset.kind, url: artifact.asset.url, ghOwner: artifact.asset.ghOwner, ghRepo: artifact.asset.ghRepo, ghReleaseTag: artifact.asset.ghReleaseTag, sha256: artifact.asset.sha256, assetName: artifact.asset.assetName, createdAt: new Date().toISOString() } });
     if (logoUrl && logoUrl !== text(entry.logo_url)) objects.push({ kind: 'Entry' as const, operation: 'update' as const, id: entryId, patch: { logoUrl, updatedAt: new Date().toISOString() } });
   }
@@ -708,38 +708,59 @@ async function handleCurationSet(request: Request, env: MarketEnv): Promise<Json
   return { ok: true, entryId, listKey, stats: applied.stats as unknown as JsonObject };
 }
 
+/**
+ * Refreshes the logo of every entry: the logo asset beside an artifact in its
+ * release, otherwise the repository's custom Social preview.
+ */
 async function handleRefreshSocialPreviews(request: Request, env: MarketEnv): Promise<JsonObject> {
   const admin = await requireAdminToken(request, env);
   const store = requireStore(env);
   const entries = await store.d1.listAllEntries();
-  const previewByRepo = new Map<string, string | undefined>();
+  const targets: Array<{ entry: Row; source: LogoSource }> = [];
+  for (const entry of entries) {
+    const source = await logoSourceForEntry(store, entry);
+    if (source) targets.push({ entry, source });
+  }
+  const logoBySource = new Map<string, Promise<string | undefined>>();
+  const repositories = new Set<string>();
+  const logoOf = (source: LogoSource): Promise<string | undefined> => {
+    const repositoryKey = `${source.owner.toLowerCase()}/${source.repo.toLowerCase()}`;
+    repositories.add(repositoryKey);
+    const key = source.release ? `${repositoryKey}@${source.release.tag}#${source.release.assetName}` : repositoryKey;
+    let pending = logoBySource.get(key);
+    if (!pending) {
+      pending = resolveEntryLogo(env, source);
+      logoBySource.set(key, pending);
+    }
+    return pending;
+  };
   const objects: MarketMutation['objects'] = [];
   const effects: MarketMutation['effects'] = [{ projection: 'list.page', scope: { list: {}, sort: 'updated', page: 1 } }];
-  let inspected = 0;
-  let updated = 0;
-  for (const entry of entries) {
-    const coordinates = await githubCoordinatesForEntry(store, entry);
-    if (!coordinates) continue;
-    inspected++;
-    const cacheKey = `${coordinates.owner.toLowerCase()}/${coordinates.repo.toLowerCase()}`;
-    if (!previewByRepo.has(cacheKey)) previewByRepo.set(cacheKey, await getGithubSocialPreview(env, coordinates.owner, coordinates.repo));
-    const logoUrl = previewByRepo.get(cacheKey);
-    if (!logoUrl || logoUrl === text(entry.logo_url)) continue;
+  let failed = 0;
+  await mapLimit(targets, 8, async ({ entry, source }) => {
+    let logoUrl: string | undefined;
+    try {
+      logoUrl = await logoOf(source);
+    } catch {
+      // One unreachable release must not abort the sweep; it is counted instead.
+      failed++;
+      return;
+    }
+    if (!logoUrl || logoUrl === text(entry.logo_url)) return;
     const entryId = text(entry.id);
     objects.push({ kind: 'Entry', operation: 'update', id: entryId, patch: { logoUrl, updatedAt: new Date().toISOString() } });
     effects.push({ projection: 'entry.shard', scope: { entryId } });
-    updated++;
-  }
-  if (objects.length === 0) return { ok: true, inspected, updated: 0, repositories: previewByRepo.size };
+  });
+  if (objects.length === 0) return { ok: true, inspected: targets.length, updated: 0, failed, repositories: repositories.size, sources: logoBySource.size };
   const applied = await store.apply({
     type: 'mutation',
-    id: `mut-social-preview-refresh-${Date.now()}`,
+    id: `mut-logo-refresh-${Date.now()}`,
     actor: { authorId: admin.username, role: 'admin' },
-    reason: 'entry.social_preview_refreshed',
+    reason: 'entry.logo_refreshed',
     objects,
     effects,
   });
-  return { ok: true, inspected, updated, repositories: previewByRepo.size, stats: applied.stats as unknown as JsonObject };
+  return { ok: true, inspected: targets.length, updated: objects.length, failed, repositories: repositories.size, sources: logoBySource.size, stats: applied.stats as unknown as JsonObject };
 }
 
 async function applyEntryState(env: MarketEnv, request: Request, entryId: string, stateCode: string, reason: string): Promise<JsonObject> {
@@ -1079,7 +1100,7 @@ function requireVersionInput(input: Record<string, unknown>, type: string): Vers
   validateArtifactApiVersion(type, version.apiVersion, version.minAppVer, version.maxAppVer);
   return version;
 }
-async function validateArtifactVersion(env: MarketEnv, session: MarketSession, body: Record<string, unknown>): Promise<{ projectId: string; runtimePackageId: string; asset: { kind: string; url: string; ghOwner: string; ghRepo: string; ghReleaseTag: string; sha256: string; assetName: string } }> {
+async function validateArtifactVersion(env: MarketEnv, session: MarketSession, body: Record<string, unknown>): Promise<{ projectId: string; runtimePackageId: string; logoUrl: string | undefined; asset: { kind: string; url: string; ghOwner: string; ghRepo: string; ghReleaseTag: string; sha256: string; assetName: string } }> {
   const v = asRecord(body.version) as ArtifactVersionBody;
   const a = asRecord(body.asset) as unknown as ArtifactAssetBody;
   const asset = { kind: requireString(a.kind, 'asset.kind'), ghOwner: requireString(a.ghOwner, 'asset.ghOwner'), ghRepo: requireString(a.ghRepo, 'asset.ghRepo'), ghReleaseTag: requireString(a.ghReleaseTag, 'asset.ghReleaseTag'), assetName: requireString(a.assetName, 'asset.assetName'), sha256: requireSha256(a.sha256) };
@@ -1097,6 +1118,7 @@ async function validateArtifactVersion(env: MarketEnv, session: MarketSession, b
   return {
     projectId: requireString(v.projectId || a.projectId, 'version.projectId'),
     runtimePackageId: requireString(v.runtimePackageId || a.runtimePackageId, 'version.runtimePackageId'),
+    logoUrl: findArtifactLogoAsset(release.assets, asset.assetName)?.browserDownloadUrl,
     asset: {
       kind: asset.kind,
       url: githubAsset.browserDownloadUrl,
@@ -1112,7 +1134,16 @@ async function getRepo(env: MarketEnv, owner: string, repo: string): Promise<Git
 async function getGithubSocialPreview(env: MarketEnv, owner: string, repo: string): Promise<string | undefined> {
   return env.mockGitHubGetSocialPreview ? env.mockGitHubGetSocialPreview(owner, repo, env) : githubRepositorySocialPreviewUrl(owner, repo);
 }
-async function githubCoordinatesForEntry(store: MarketStore, entry: Row): Promise<{ owner: string; repo: string } | undefined> {
+
+/** Logo of an artifact entry: the asset published beside it in the release, else the repository's custom Social preview. */
+async function artifactEntryLogoUrl(env: MarketEnv, releaseLogoUrl: string | undefined, owner: string, repo: string): Promise<string | undefined> {
+  return releaseLogoUrl ?? getGithubSocialPreview(env, owner, repo);
+}
+
+type LogoSource = { owner: string; repo: string; release?: { tag: string; assetName: string } };
+
+/** Where an entry's logo is read from: the artifact's release, or the repository page. */
+async function logoSourceForEntry(store: MarketStore, entry: Row): Promise<LogoSource | undefined> {
   const type = text(entry.type);
   if (isRepoType(type)) {
     const spec = await store.d1.getRepoSpecByEntry(text(entry.id));
@@ -1125,11 +1156,53 @@ async function githubCoordinatesForEntry(store: MarketStore, entry: Row): Promis
     }
   }
   if (isArtifactType(type)) {
-    const assets = await store.d1.listAssets(text(entry.id));
-    const asset = assets.find((candidate) => optionalString(candidate.gh_owner) && optionalString(candidate.gh_repo));
-    if (asset) return { owner: text(asset.gh_owner), repo: text(asset.gh_repo) };
+    const asset = await latestArtifactAsset(store, text(entry.id));
+    if (!asset) return undefined;
+    const owner = optionalString(asset.gh_owner);
+    const repo = optionalString(asset.gh_repo);
+    if (!owner || !repo) return undefined;
+    // Assets registered before release coordinates were recorded only name the repository.
+    const tag = optionalString(asset.gh_release_tag);
+    const assetName = optionalString(asset.asset_name);
+    return tag && assetName ? { owner, repo, release: { tag, assetName } } : { owner, repo };
   }
   return undefined;
+}
+
+/** Asset of the entry's most recently submitted version, the one a new logo ships with. */
+async function latestArtifactAsset(store: MarketStore, entryId: string): Promise<Row | undefined> {
+  const bySubmission = (left: Row, right: Row) => (text(right.created_at) || text(right.id)).localeCompare(text(left.created_at) || text(left.id));
+  const versions = (await store.d1.listVersionsForEntry(entryId)).sort(bySubmission);
+  const assets = await store.d1.listAssets(entryId);
+  for (const version of versions) {
+    const versionId = text(version.id);
+    const asset = assets.find((candidate) => text(candidate.version_id) === versionId);
+    if (asset) return asset;
+  }
+  return undefined;
+}
+
+async function resolveEntryLogo(env: MarketEnv, source: LogoSource): Promise<string | undefined> {
+  if (source.release) {
+    const release = await getGitHubRelease(env, source.owner, source.repo, source.release.tag);
+    const logo = findArtifactLogoAsset(release.assets, source.release.assetName);
+    if (logo) return logo.browserDownloadUrl;
+  }
+  return getGithubSocialPreview(env, source.owner, source.repo);
+}
+
+/** Runs `map` over `items` with at most `limit` calls in flight, keeping the results in order. */
+async function mapLimit<T, R>(items: T[], limit: number, map: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+  const run = async (): Promise<void> => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await map(items[index] as T);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => run()));
+  return results;
 }
 async function getGitHubRelease(env: MarketEnv, owner: string, repo: string, tag: string): Promise<GitHubReleaseInfo> { return (env.mockGitHubGetRelease || realGitHubGetRelease)(owner, repo, tag, env); }
 async function resolveRef(env: MarketEnv, owner: string, repo: string, refType: string, refName: string): Promise<string> { return (env.mockGitHubResolveRef || realGitHubResolveRef)(owner, repo, refType, refName, env); }
@@ -1140,7 +1213,7 @@ async function realGitHubGetRelease(owner: string, repo: string, tag: string, en
   if (!response.ok) throw new MarketError('validation_failed', 'GitHub release not found');
   const data = await response.json() as {
     author?: { id?: number };
-    assets?: { name?: string; browser_download_url?: string; sha256?: string; digest?: string }[];
+    assets?: { name?: string; browser_download_url?: string; sha256?: string; digest?: string; size?: number }[];
   };
   return {
     authorId: Number(data.author?.id || 0),
@@ -1150,7 +1223,8 @@ async function realGitHubGetRelease(owner: string, repo: string, tag: string, en
       if (!name || !browserDownloadUrl) return [];
       const digest = asset.digest?.startsWith('sha256:') ? asset.digest.slice('sha256:'.length) : undefined;
       const sha256 = asset.sha256 || digest;
-      return [{ name, browserDownloadUrl, ...(sha256 ? { sha256 } : {}) }];
+      const size = Number(asset.size);
+      return [{ name, browserDownloadUrl, ...(sha256 ? { sha256 } : {}), ...(Number.isFinite(size) && size > 0 ? { size } : {}) }];
     }),
   };
 }

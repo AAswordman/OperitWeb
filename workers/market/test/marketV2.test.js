@@ -117,6 +117,19 @@ function entryShardOf(entryId) {
   return scopeHash(entryId).substring(0, 2).toLowerCase();
 }
 
+// Mirrors the publisher: the artifact without its extension, then `.logo.svg`.
+function logoAssetNameOf(assetName) {
+  return `${assetName.replace(/\.[^.]+$/, '')}.logo.svg`;
+}
+
+function approveEntry(entryRoutes, env, { entryId, versionId }) {
+  return entryRoutes.reviewApprove(makeAdminRequest(`http://api/market/v2/entries/${entryId}/review/approve`, 'POST', { entryId, versionId }), env);
+}
+
+function logoUrlOf(db, entryId) {
+  return rows(db, 'SELECT logo_url FROM market_entries WHERE id = ?', [entryId])[0].logo_url;
+}
+
 async function publishMcp(entryRoutes, env, session, repo = 'example-mcp') {
   const req = makeRequest('http://api/market/v2/publish', 'POST', {
     type: 'mcp', title: 'Test MCP', description: 'Desc', categoryId: 'search_research',
@@ -138,15 +151,19 @@ async function submitMcpVersion(entryRoutes, env, session, entryId, version) {
 
 async function publishScriptArtifact(entryRoutes, env, session, version = '1.0.0', projectId = 'script.test.artifact', metadata = {}) {
   const type = metadata.type ?? 'script';
-  const releaseTag = `${type}-test-v${version}`;
-  const assetName = `${type}-test-${version}.zip`;
+  const releaseTag = metadata.releaseTag ?? `${type}-test-v${version}`;
+  const assetName = metadata.assetName ?? `${type}-test-${version}.zip`;
   const githubId = metadata.githubId ?? GITHUB_ID_PUBLISHER;
   const owner = metadata.owner ?? 'pub1';
   const repo = metadata.repo ?? 'OperitForge';
   const canonicalUrl = metadata.canonicalUrl ?? `https://github.com/${owner}/${repo}/releases/download/${releaseTag}/${assetName}`;
   env.mockGitHubGetRelease = async () => ({
     authorId: githubId,
-    assets: [{ name: assetName, browserDownloadUrl: canonicalUrl, sha256: SHA_A }],
+    assets: [
+      { name: assetName, browserDownloadUrl: canonicalUrl, sha256: SHA_A },
+      // The publisher uploads the package logo beside the artifact as `<asset>.logo.<ext>`.
+      ...(metadata.logo ? [{ name: logoAssetNameOf(assetName), browserDownloadUrl: `https://github.com/${owner}/${repo}/releases/download/${releaseTag}/${logoAssetNameOf(assetName)}`, size: 2048 }] : []),
+    ],
   });
   const req = makeRequest('http://api/market/v2/publish', 'POST', {
     type,
@@ -177,16 +194,19 @@ async function publishScriptArtifact(entryRoutes, env, session, version = '1.0.0
   return entryRoutes.publish(req, env);
 }
 
-async function submitArtifactVersion(entryRoutes, env, session, entryId, { type = 'script', version, projectId, apiVersion, minAppVer = '1.2.0', githubId = GITHUB_ID_PUBLISHER, owner = 'pub1', repo = 'OperitForge', formatVer = 'script' }) {
-  const releaseTag = `${type}-test-v${version}`;
-  const assetName = `${type}-test-${version}.zip`;
+async function submitArtifactVersion(entryRoutes, env, session, entryId, { type = 'script', version, projectId, apiVersion, minAppVer = '1.2.0', githubId = GITHUB_ID_PUBLISHER, owner = 'pub1', repo = 'OperitForge', formatVer = 'script', releaseTag, assetName, logo = false }) {
+  releaseTag = releaseTag ?? `${type}-test-v${version}`;
+  assetName = assetName ?? `${type}-test-${version}.zip`;
   env.mockGitHubGetRelease = async () => ({
     authorId: githubId,
-    assets: [{
-      name: assetName,
-      browserDownloadUrl: `https://github.com/${owner}/${repo}/releases/download/${releaseTag}/${assetName}`,
-      sha256: SHA_A,
-    }],
+    assets: [
+      {
+        name: assetName,
+        browserDownloadUrl: `https://github.com/${owner}/${repo}/releases/download/${releaseTag}/${assetName}`,
+        sha256: SHA_A,
+      },
+      ...(logo ? [{ name: logoAssetNameOf(assetName), browserDownloadUrl: `https://github.com/${owner}/${repo}/releases/download/${releaseTag}/${logoAssetNameOf(assetName)}`, size: 2048 }] : []),
+    ],
   });
   return entryRoutes.newVersion(makeRequest(`http://api/market/v2/entries/${entryId}/versions`, 'POST', {
     version: {
@@ -356,6 +376,123 @@ test('custom GitHub Social preview is persisted and emitted in public projection
   const shardItem = r2.readJson(`market/v2/entries/${entryShardOf(published.entryId)}.json`).entriesById[published.entryId];
   assert.equal(shardItem.logoUrl, preview);
   afterTest(ctx);
+});
+
+test('logo asset beside the artifact becomes the entry logo and outranks the repository Social preview', async () => {
+  const ctx = await makeEnv();
+  const { env, db, r2, store } = ctx;
+  const { createEntryRoutes } = await import('../dist/entry.js');
+  const { createBuildRoutes } = await import('../dist/build.js');
+  const entryRoutes = createEntryRoutes();
+  const pubSession = createSession(GITHUB_ID_PUBLISHER, 'pub1');
+  env.mockGitHubGetSocialPreview = async () => 'https://repository-images.githubusercontent.com/1001/forge-preview';
+  const published = await publishScriptArtifact(entryRoutes, env, pubSession, '1.0.0', 'package.release-logo', { type: 'package', formatVer: 'toolpkg_v2', logo: true });
+  const logoUrl = 'https://github.com/pub1/OperitForge/releases/download/package-test-v1.0.0/package-test-1.0.0.logo.svg';
+  assert.equal(logoUrlOf(db, published.entryId), logoUrl);
+  await approveEntry(entryRoutes, env, published);
+  await store.materialize({ projection: 'list.page', scope: { list: {}, sort: 'updated', page: 1 } });
+  const listItem = r2.readJson('market/v2/lists/all/updated/page-1.json').items.find((item) => item.id === published.entryId);
+  assert.equal(listItem.logoUrl, logoUrl);
+  await createBuildRoutes().buildR2(env);
+  const shardItem = r2.readJson(`market/v2/entries/${entryShardOf(published.entryId)}.json`).entriesById[published.entryId];
+  assert.equal(shardItem.logoUrl, logoUrl);
+  afterTest(ctx);
+});
+
+test('new version keeps the entry logo unless its release carries a logo asset', async () => {
+  const ctx = await makeEnv();
+  const { env, db } = ctx;
+  const { createEntryRoutes } = await import('../dist/entry.js');
+  const entryRoutes = createEntryRoutes();
+  const pubSession = createSession(GITHUB_ID_PUBLISHER, 'pub1');
+  const projectId = 'package.logo-versions';
+  const first = await publishScriptArtifact(entryRoutes, env, pubSession, '1.0.0', projectId, { type: 'package', formatVer: 'toolpkg_v2', logo: true });
+  const firstLogo = 'https://github.com/pub1/OperitForge/releases/download/package-test-v1.0.0/package-test-1.0.0.logo.svg';
+  assert.equal(logoUrlOf(db, first.entryId), firstLogo);
+  await approveEntry(entryRoutes, env, first);
+
+  const second = await submitArtifactVersion(entryRoutes, env, pubSession, first.entryId, { type: 'package', version: '1.1.0', projectId, formatVer: 'toolpkg_v2' });
+  assert.equal(logoUrlOf(db, first.entryId), firstLogo);
+  await approveEntry(entryRoutes, env, { entryId: first.entryId, versionId: second.versionId });
+
+  await submitArtifactVersion(entryRoutes, env, pubSession, first.entryId, { type: 'package', version: '1.2.0', projectId, formatVer: 'toolpkg_v2', logo: true });
+  assert.equal(logoUrlOf(db, first.entryId), 'https://github.com/pub1/OperitForge/releases/download/package-test-v1.2.0/package-test-1.2.0.logo.svg');
+  afterTest(ctx);
+});
+
+test('logo refresh backfills release logo assets and reports unreachable releases', async () => {
+  const ctx = await makeEnv();
+  const { env, db, r2, store } = ctx;
+  const { createEntryRoutes } = await import('../dist/entry.js');
+  const entryRoutes = createEntryRoutes();
+  const pubSession = createSession(GITHUB_ID_PUBLISHER, 'pub1');
+  const published = (key) => publishScriptArtifact(entryRoutes, env, pubSession, '1.0.0', `package.refresh.${key}`, {
+    type: 'package',
+    formatVer: 'toolpkg_v2',
+    releaseTag: `package-${key}-v1.0.0`,
+    assetName: `package-${key}-1.0.0.zip`,
+  });
+  // All three entries were registered before the Worker read release logo assets.
+  const withLogo = await published('with-logo');
+  const withoutLogo = await published('without-logo');
+  const unreachable = await published('unreachable');
+  assert.equal(logoUrlOf(db, withLogo.entryId), null);
+  await approveEntry(entryRoutes, env, withLogo);
+
+  // The author uploaded the logo asset to the first release afterwards; the third release is gone.
+  const assetUrl = (key, name) => `https://github.com/pub1/OperitForge/releases/download/package-${key}-v1.0.0/${name}`;
+  const lookedUp = [];
+  env.mockGitHubGetRelease = async (_owner, _repo, tag) => {
+    lookedUp.push(tag);
+    const key = tag.match(/^package-(with-logo|without-logo)-v1\.0\.0$/)?.[1];
+    if (!key) throw new MarketError('validation_failed', 'GitHub release not found');
+    const assetName = `package-${key}-1.0.0.zip`;
+    return {
+      authorId: GITHUB_ID_PUBLISHER,
+      assets: [
+        { name: assetName, browserDownloadUrl: assetUrl(key, assetName), sha256: SHA_A },
+        ...(key === 'with-logo' ? [{ name: logoAssetNameOf(assetName), browserDownloadUrl: assetUrl(key, logoAssetNameOf(assetName)), size: 4096 }] : []),
+      ],
+    };
+  };
+  const result = await entryRoutes.refreshSocialPreviews(makeAdminRequest('http://api/market/v2/admin/social-previews/refresh', 'POST'), env);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.inspected, 3);
+  assert.equal(result.updated, 1);
+  assert.equal(result.failed, 1);
+  assert.equal(lookedUp.length, 3);
+  assert.equal(logoUrlOf(db, withLogo.entryId), assetUrl('with-logo', 'package-with-logo-1.0.0.logo.svg'));
+  assert.equal(logoUrlOf(db, withoutLogo.entryId), null);
+  assert.equal(logoUrlOf(db, unreachable.entryId), null);
+  // The refresh only marks projections dirty; the incremental build writes them.
+  const { createBuildRoutes } = await import('../dist/build.js');
+  await store.materialize({ projection: 'list.page', scope: { list: {}, sort: 'updated', page: 1 } });
+  await createBuildRoutes().buildR2(env);
+  const backfilledLogo = assetUrl('with-logo', 'package-with-logo-1.0.0.logo.svg');
+  const listItem = r2.readJson('market/v2/lists/all/updated/page-1.json').items.find((item) => item.id === withLogo.entryId);
+  assert.equal(listItem.logoUrl, backfilledLogo);
+  const shardItem = r2.readJson(`market/v2/entries/${entryShardOf(withLogo.entryId)}.json`).entriesById[withLogo.entryId];
+  assert.equal(shardItem.logoUrl, backfilledLogo);
+  afterTest(ctx);
+});
+
+test('release logo assets are matched by the published name and bounded in size', async () => {
+  const { ARTIFACT_LOGO_MAX_BYTES, artifactLogoAssetNames, findArtifactLogoAsset } = await import('../dist/github.js');
+  const names = artifactLogoAssetNames('com-operit-ui-v0.1.6.toolpkg');
+  assert.deepEqual(names, ['com-operit-ui-v0.1.6.logo.svg', 'com-operit-ui-v0.1.6.logo.png', 'com-operit-ui-v0.1.6.logo.jpg', 'com-operit-ui-v0.1.6.logo.jpeg', 'com-operit-ui-v0.1.6.logo.webp']);
+  assert.equal(artifactLogoAssetNames('bundle')[0], 'bundle.logo.svg');
+
+  const pkg = { name: 'com-operit-ui-v0.1.6.toolpkg', browserDownloadUrl: 'https://github.com/pub/repo/releases/download/t/com-operit-ui-v0.1.6.toolpkg' };
+  const logo = { name: 'com-operit-ui-v0.1.6.logo.svg', browserDownloadUrl: 'https://github.com/pub/repo/releases/download/t/com-operit-ui-v0.1.6.logo.svg' };
+  assert.equal(findArtifactLogoAsset([pkg, logo], pkg.name), logo);
+  assert.equal(findArtifactLogoAsset([pkg], pkg.name), undefined);
+  // Asset names are exact, and a logo belongs to one artifact of the release.
+  assert.equal(findArtifactLogoAsset([pkg, { ...logo, name: 'com-operit-ui-v0.1.6.logo.SVG' }], pkg.name), undefined);
+  assert.equal(findArtifactLogoAsset([pkg, { ...logo, name: 'other-v0.1.6.logo.svg' }], pkg.name), undefined);
+  // An asset above the publisher's size limit is not a logo.
+  assert.equal(findArtifactLogoAsset([pkg, { ...logo, size: ARTIFACT_LOGO_MAX_BYTES }], pkg.name)?.name, logo.name);
+  assert.equal(findArtifactLogoAsset([pkg, { ...logo, size: ARTIFACT_LOGO_MAX_BYTES + 1 }], pkg.name), undefined);
 });
 
 // ---- Tests ----

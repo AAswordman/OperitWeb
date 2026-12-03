@@ -76,7 +76,7 @@ export interface MarketEnv {
 
 export interface GitHubUser { id: number; login: string; avatar_url?: string }
 export interface GitHubRepoInfo { ownerId: number; ownerLogin: string; ownerAvatar?: string; isPublic: boolean }
-export interface GitHubReleaseAssetInfo { name: string; browserDownloadUrl: string; sha256?: string }
+export interface GitHubReleaseAssetInfo { name: string; browserDownloadUrl: string; sha256?: string; size?: number }
 export interface GitHubReleaseInfo { authorId: number; assets: GitHubReleaseAssetInfo[] }
 
 export interface UsageStats {
