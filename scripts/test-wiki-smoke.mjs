@@ -205,13 +205,22 @@ try {
     assert.match(await page.$eval('.markdown-body', element => element.textContent), /safe text/);
     injection = false;
   });
-  await check('English mode explicitly falls back to Chinese source text without changing product generation', async () => {
+  await check('English Wiki displays translated articles and retains the original source', async () => {
     await preferences('en', 'light');
     await open(`${wikiPath}/batch-02/api-chat`, '.markdown-body');
-    assert.match(await page.$eval('.wiki-article-meta', element => element.textContent), /available in Chinese/);
-    assert.match(await page.$eval('.markdown-body h1', element => element.textContent), /云端 Chat API/);
+    assert.match(await page.$eval('.wiki-article-meta', element => element.textContent), /machine translation/i);
+    assert.match(await page.$eval('.markdown-body h1', element => element.textContent), /Cloud Chat API/);
+    assert.match(await page.$eval('.wiki-article-tools a', element => element.href), /\/original\//);
     assert.match(await page.title(), /Operit 1.*Source Knowledge Base/);
     assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), null);
+  });
+  await check('English Wiki uses translated full-text search and code-review summaries', async () => {
+    await preferences('en');
+    await open(`${wikiPath}?q=${encodeURIComponent('Cloud Chat API access')}`, '.wiki-search-results a');
+    assert.match(await page.$eval('.wiki-search-results', element => element.textContent), /Cloud Chat API/i);
+    await open(`${wikiPath}/quality?entry=batch-02%2Fapi-chat`, '.wiki-finding');
+    await page.waitForFunction(() => document.querySelector('.wiki-quality')?.textContent.includes('Finding summaries use machine translation'));
+    assert.match(await page.$eval('.wiki-finding', element => element.textContent), /Complete original record/);
   });
   await check('mobile reading, focus-managed chapter navigation and small screens have no horizontal overflow', async () => {
     await preferences();

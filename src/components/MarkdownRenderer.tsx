@@ -76,13 +76,14 @@ interface MarkdownRendererProps {
   file: string;
   language: 'zh' | 'en';
   sanitizeHtml?: boolean;
+  originalOnly?: boolean;
 }
 
-const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, sanitizeHtml = false }) => {
+const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, sanitizeHtml = false, originalOnly = false }) => {
   const [markdown, setMarkdown] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadedDocumentKey, setLoadedDocumentKey] = useState('');
-  const documentKey = JSON.stringify([file, language]);
+  const documentKey = JSON.stringify([file, language, originalOnly]);
   const [error, setError] = useState<string | null>(null);
   const [resolvedPath, setResolvedPath] = useState<string | null>(null);
   const [imagesReady, setImagesReady] = useState(false);
@@ -93,6 +94,7 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, san
   const location = useLocation();
   const screenshotMode = new URLSearchParams(location.search).get('mode') === 'screenshot';
   const markdownBodyRef = useRef<HTMLDivElement>(null);
+  const contentLanguage = resolvedPath?.split('/')[1] === 'zh' ? 'zh-CN' : language;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -102,7 +104,7 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, san
       setResolvedPath(null);
       setImagesReady(false);
       try {
-        const candidates = buildMarkdownCandidates(file, language);
+        const candidates = buildMarkdownCandidates(file, originalOnly ? 'zh' : language);
 
         for (const candidate of candidates) {
           const response = await fetch(`${import.meta.env.BASE_URL}${candidate}`, { signal: controller.signal });
@@ -122,7 +124,7 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, san
         setError(t.loadError);
       } finally {
         if (!controller.signal.aborted) {
-          setLoadedDocumentKey(JSON.stringify([file, language]));
+          setLoadedDocumentKey(documentKey);
           setLoading(false);
         }
       }
@@ -130,7 +132,7 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, san
 
     fetchMarkdown();
     return () => controller.abort();
-  }, [file, language, t.loadError]);
+  }, [documentKey, file, language, originalOnly, t.loadError]);
 
   useEffect(() => {
     if (!screenshotMode || loading || !markdown) {
@@ -523,6 +525,7 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, san
 
   return (
     <div data-markdown-path={resolvedPath} className={screenshotMode ? 'markdown-renderer-root screenshot-mode' : 'markdown-renderer-root'}>
+      {language === 'en' && contentLanguage === 'zh-CN' && !screenshotMode && <Alert type="info" message="An English translation is unavailable. The original Chinese is shown below." />}
       {screenshotMode && (
         <div className="markdown-screenshot-toolbar">
           <Space wrap align="center">
@@ -533,10 +536,12 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, san
               loading={downloadingChunks}
               disabled={!imagesReady}
             >
-              下载分块图片
+              {language === 'zh' ? '下载分块图片' : 'Download image sections'}
             </Button>
             <Typography.Text type="secondary" className="markdown-screenshot-status">
-              {imagesReady ? '图片已全部加载，将按块自动分片并打包为 zip。' : '正在加载整页图片资源...'}
+              {language === 'zh'
+                ? (imagesReady ? '图片已全部加载，将按块自动分片并打包为 zip。' : '正在加载整页图片资源…')
+                : (imagesReady ? 'Images are ready. Sections will be packaged in a ZIP file.' : 'Loading images…')}
             </Typography.Text>
           </Space>
         </div>
@@ -544,6 +549,7 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, san
 
       <div
         ref={markdownBodyRef}
+        lang={contentLanguage}
         className={screenshotMode ? 'markdown-body markdown-body-screenshot' : 'markdown-body'}
       >
       <Image.PreviewGroup>

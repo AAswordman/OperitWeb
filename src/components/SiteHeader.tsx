@@ -6,18 +6,20 @@ import Brand from './Brand';
 import { PRODUCTS, PRODUCT_ORDER, SHARED_PATHS } from '../config/products';
 import { getNavigationContext, getProductSwitchPath } from '../config/navigation';
 import { useDocsNavigation } from '../layouts/DocsNavigationContext';
+import { isLanguage, languages, type Language, type LanguagePreference } from '../config/languages';
 
 export interface SitePreferences {
   darkMode: boolean;
   setDarkMode: (value: boolean) => void;
-  language: 'zh' | 'en';
-  setLanguage: (value: 'zh' | 'en') => void;
+  language: Language;
+  languagePreference: LanguagePreference;
+  setLanguage: (value: LanguagePreference) => void;
   dpi: number;
   setDpi: (value: number) => void;
 }
 
 export default function SiteHeader(props: SitePreferences) {
-  const { language, darkMode, setDarkMode, setLanguage, dpi, setDpi } = props;
+  const { language, languagePreference, darkMode, setDarkMode, setLanguage, dpi, setDpi } = props;
   const zh = language === 'zh';
   const { pathname } = useLocation();
   const navigation = getNavigationContext(pathname);
@@ -59,7 +61,6 @@ export default function SiteHeader(props: SitePreferences) {
       <button aria-pressed={darkMode} onClick={() => setDarkMode(true)}><MoonOutlined />{zh ? '深色' : 'Dark'}</button>
       <button aria-pressed={!darkMode} onClick={() => setDarkMode(false)}><SunOutlined />{zh ? '浅色' : 'Light'}</button>
     </div></div>
-    <div className="site-preference-row"><span><GlobalOutlined /> {zh ? '语言' : 'Language'}</span><div className="site-choice" role="group" aria-label={zh ? '语言' : 'Language'}><button aria-pressed={zh} onClick={() => setLanguage('zh')}>中文</button><button aria-pressed={!zh} onClick={() => setLanguage('en')}>EN</button></div></div>
     <label className="site-preference-row"><span>{zh ? '界面缩放' : 'Interface scale'}</span><select value={dpi} onChange={event => setDpi(Number(event.target.value))}>{[75,90,100,110,125].map(value => <option key={value} value={value}>{value}%</option>)}</select></label>
   </div>;
 
@@ -102,6 +103,13 @@ export default function SiteHeader(props: SitePreferences) {
         </nav>
         <div className="site-header-tools">
           <Link className="site-account" to={SHARED_PATHS.account} onClick={close}>{zh ? '个人中心' : 'My account'}</Link>
+          <label className="site-language site-icon-button" title={zh ? '语言' : 'Language'}>
+            <GlobalOutlined aria-hidden="true" />
+            <select className="site-language-select" aria-label={zh ? '语言' : 'Language'} value={languagePreference} onChange={event => setLanguage(isLanguage(event.target.value) ? event.target.value : 'auto')}>
+              <option value="auto">{zh ? '跟随浏览器' : 'Follow browser'}</option>
+              {Object.entries(languages).map(([value, locale]) => <option key={value} value={value} lang={locale.tag}>{locale.name}</option>)}
+            </select>
+          </label>
           <div className="site-settings-wrap"><button ref={settingsButton} className="site-icon-button site-settings-trigger" aria-label={zh ? '网站设置' : 'Site settings'} aria-expanded={panel === 'settings'} aria-controls="site-settings" onClick={() => toggle('settings')}><SettingOutlined /></button>
             {panel === 'settings' && <section id="site-settings" className="site-settings-panel" aria-label={zh ? '网站设置' : 'Site settings'}><h2>{zh ? '按你的习惯' : 'Make it yours'}</h2>{preferences}</section>}
           </div>

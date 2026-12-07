@@ -5,8 +5,8 @@ import type { Language } from '../config/products';
 import DocsLayout from '../layouts/DocsLayout';
 import MarkdownRenderer from '../components/MarkdownRenderer';
 import { useWikiResource } from '../hooks/useWikiResource';
-import { searchWiki, sourceReferenceUrl, wikiAssetUrl, wikiNeighbors, wikiPagePath, WIKI_PATH } from '../utils/wiki';
-import type { WikiFinding, WikiManifest, WikiPage, WikiSearchDocument } from '../utils/wiki';
+import { localizeWiki, searchWiki, sourceReferenceUrl, wikiAssetUrl, wikiNeighbors, wikiPagePath, WIKI_PATH } from '../utils/wiki';
+import type { WikiFinding, WikiFindingTranslations, WikiManifest, WikiPage, WikiSearchDocument, WikiTranslations } from '../utils/wiki';
 import './OperitWikiPage.css';
 
 function ResourceError({ message, retry }: { message: string; retry: () => void }) {
@@ -75,7 +75,7 @@ function WikiAudit({ page, language }: { page: WikiPage; language: Language }) {
   </div>;
 }
 
-function WikiArticle({ page, manifest, language }: { page: WikiPage; manifest: WikiManifest; language: Language }) {
+function WikiArticle({ page, manifest, language, translationAvailable }: { page: WikiPage; manifest: WikiManifest; language: Language; translationAvailable: boolean }) {
   const zh = language === 'zh';
   const [auditOpen, setAuditOpen] = useState(false);
   const related = wikiNeighbors(manifest.pages, page.id);
@@ -86,10 +86,10 @@ function WikiArticle({ page, manifest, language }: { page: WikiPage; manifest: W
     <header className="wiki-article-meta">
       <Link to={WIKI_PATH}>{zh ? '源码知识库' : 'Source knowledge base'}</Link><span> / {page.chapter}</span>
       <dl><div><dt>{zh ? '上游状态' : 'Upstream status'}</dt><dd>{page.status === 'approved' ? (zh ? '已批准（上游记录）' : 'Approved upstream') : page.status}</dd></div><div><dt>{zh ? '条目更新' : 'Entry updated'}</dt><dd>{page.updated}</dd></div><div><dt>{zh ? '源码快照' : 'Source snapshot'}</dt><dd>{page.sourceCommit ? <a href={`https://github.com/${page.sourceRepository}/tree/${page.sourceCommit}`} target="_blank" rel="noopener noreferrer"><code>{page.sourceCommit.slice(0, 12)}</code> ↗</a> : (zh ? '未注明' : 'Unspecified')}</dd></div></dl>
-      {language === 'en' && <p className="wiki-notice">This entry is available in Chinese. The original text is shown without machine-generated translation.</p>}
+      {translationAvailable && <p className="wiki-notice">English articles use machine translation. Consult the original Markdown for exact wording.</p>}
       <SourceNotice language={language} />
     </header>
-    <MarkdownRenderer file={`source-wiki/${page.id}`} language="zh" sanitizeHtml />
+    <MarkdownRenderer file={`source-wiki/${page.id}`} language={language} sanitizeHtml originalOnly={!translationAvailable} />
     <details className="wiki-audit-panel" onToggle={event => setAuditOpen(event.currentTarget.open)}>
       <summary>{zh ? '事实引用与审核资料' : 'Source facts & review artifacts'} · {page.facts}</summary>
       {auditOpen && <WikiAudit page={page} language={language} />}
@@ -129,11 +129,22 @@ function WikiGraph({ manifest, language }: { manifest: WikiManifest; language: L
 function WikiQuality({ manifest, language }: { manifest: WikiManifest; language: Language }) {
   const zh = language === 'zh';
   const resource = useWikiResource<{ findings: WikiFinding[] }>('quality.json');
+  const translated = useWikiResource<WikiFindingTranslations>(zh ? undefined : 'quality-en.json');
+  const translations = translated.data?.revision === manifest.revision ? translated.data.findings : undefined;
   const [params, setParams] = useSearchParams();
   const severity = params.get('severity') || '';
   const entry = params.get('entry') || '';
   const query = params.get('q') || '';
-  const filtered = useMemo(() => (resource.data?.findings || []).filter(finding => (!severity || finding.severity === severity) && (!entry || finding.page === entry) && `${finding.title} ${finding.detail} ${finding.file} ${finding.pageTitle}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())), [resource.data, severity, entry, query]);
+  const filtered = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase();
+    const titles = new Map(manifest.pages.map(page => [page.id, page.title]));
+    return (resource.data?.findings || []).flatMap(finding => {
+      if ((severity && finding.severity !== severity) || (entry && finding.page !== entry)) return [];
+      const localized = { ...finding, ...translations?.[finding.id], pageTitle: titles.get(finding.page) || finding.pageTitle };
+      const text = `${finding.title} ${finding.detail} ${finding.file} ${finding.pageTitle} ${localized.title} ${localized.detail} ${localized.pageTitle}`;
+      return text.toLocaleLowerCase().includes(term) ? [localized] : [];
+    });
+  }, [resource.data, manifest, severity, entry, query, translations]);
   const pageCount = Math.max(1, Math.ceil(filtered.length / 25));
   const rawPage = Number(params.get('page'));
   const currentPage = Number.isFinite(rawPage) ? Math.max(1, Math.min(pageCount, Math.floor(rawPage))) : 1;
@@ -141,6 +152,7 @@ function WikiQuality({ manifest, language }: { manifest: WikiManifest; language:
   const severityLabel = { high: zh ? '高风险' : 'High', warning: zh ? '警告' : 'Warning', suggestion: zh ? '建议' : 'Suggestion', unspecified: zh ? '未分级' : 'Unspecified' };
   return <section className="wiki-quality"><h1>{zh ? '代码走查' : 'Code-review records'}</h1><SourceNotice language={language} />
     <p>{zh ? '完整保留上游走查发现与证据。风险等级是上游判断，尚未在本站复核，不应当作当前版本已确认的缺陷。' : 'Upstream findings and evidence are preserved in full. Severity reflects upstream assessment, not confirmed defects in the current release.'}</p>
+    {translations && <p>Finding summaries use machine translation. The original records and evidence are available below.</p>}
     <div className="wiki-filters"><label className="wiki-field">{zh ? '搜索走查' : 'Search findings'}<WikiSearchInput value={query} onCommit={value => update('q', value)} /></label><label className="wiki-field">{zh ? '风险等级' : 'Severity'}<select value={severity} onChange={event => update('severity', event.target.value)}><option value="">{zh ? '全部等级' : 'All severities'}</option>{Object.entries(severityLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="wiki-field">{zh ? '条目' : 'Entry'}<select value={entry} onChange={event => update('entry', event.target.value)}><option value="">{zh ? '全部条目' : 'All entries'}</option>{manifest.pages.map(page => <option key={page.id} value={page.id}>{page.title}</option>)}</select></label></div>
     {resource.loading && <Spin />}{resource.error && <ResourceError message={resource.error} retry={resource.retry} />}
     {resource.data && <><p role="status">{zh ? `共 ${filtered.length} 条记录 · 第 ${currentPage} / ${pageCount} 页` : `${filtered.length} records · Page ${currentPage} / ${pageCount}`}</p>
@@ -171,9 +183,12 @@ export default function OperitWikiPage({ language }: { language: Language }) {
   const [params, setParams] = useSearchParams();
   const query = params.get('q') || '';
   const resource = useWikiResource<WikiManifest>('manifest.json');
-  const searchResource = useWikiResource<{ pages: WikiSearchDocument[] }>(query.trim() && !['quality', 'graph', 'about'].includes(section) ? 'search.json' : undefined);
-  const manifest = resource.data;
-  const results = useMemo(() => searchWiki(manifest?.pages || [], searchResource.data?.pages || [], query), [manifest, searchResource.data, query]);
+  const translated = useWikiResource<WikiTranslations>(zh ? undefined : 'translations-en.json');
+  const searchResource = useWikiResource<{ revision?: string; pages: WikiSearchDocument[] }>(query.trim() && !['quality', 'graph', 'about'].includes(section) ? (zh ? 'search.json' : 'search-en.json') : undefined);
+  const manifest = useMemo(() => localizeWiki(resource.data, translated.data), [resource.data, translated.data]);
+  const translationAvailable = !zh && !!translated.data && translated.data.revision === resource.data?.revision;
+  const documents = zh || searchResource.data?.revision === resource.data?.revision ? searchResource.data?.pages : undefined;
+  const results = useMemo(() => searchWiki(manifest?.pages || [], documents || [], query, language), [manifest, documents, query, language]);
   const page = manifest?.pages.find(item => item.id === section);
   const screenshot = params.get('mode') === 'screenshot';
   return <DocsLayout language={language} context="Operit 1" title={zh ? '源码知识库' : 'Source knowledge base'} screenshot={screenshot}
@@ -190,8 +205,8 @@ export default function OperitWikiPage({ language }: { language: Language }) {
     </div> : manifest && <nav aria-label={zh ? '全部知识条目' : 'All knowledge entries'}>{manifest.chapters.map(chapter => <details className="wiki-nav-chapter" key={`${chapter.title}-${page?.chapter === chapter.title}`} open={page?.chapter === chapter.title || undefined}><summary>{chapter.title}<span>{chapter.entries.length}</span></summary>{chapter.entries.map(id => <NavLink data-doc-navigation key={id} to={wikiPagePath(id)}>{manifest.pages.find(item => item.id === id)?.title}</NavLink>)}</details>)}</nav>}
     <nav className="wiki-sidebar-resources"><span className="docs-nav-label">{zh ? '一代文档' : 'GENERATION ONE'}</span><Link to="/v1/guide">{zh ? '入门教程' : 'Tutorials'}</Link><Link to="/v1/guide/reference">{zh ? '完整参考手册' : 'Reference manual'}</Link><a href={wikiAssetUrl('upstream.zip')} download>{zh ? '完整仓库备份 ↓' : 'Full repository archive ↓'}</a></nav></>}
   >
-    {resource.loading && <div className="wiki-loading"><Spin /><p>{zh ? '正在加载知识库…' : 'Loading knowledge base…'}</p></div>}
+    {(resource.loading || translated.loading) && <div className="wiki-loading"><Spin /><p>{zh ? '正在加载知识库…' : 'Loading knowledge base…'}</p></div>}
     {resource.error && <ResourceError message={resource.error} retry={resource.retry} />}
-    {manifest && (section === '' ? <WikiHome manifest={manifest} language={language} /> : section === 'graph' ? <WikiGraph manifest={manifest} language={language} /> : section === 'quality' ? <WikiQuality manifest={manifest} language={language} /> : section === 'about' ? <WikiAbout manifest={manifest} language={language} /> : page ? <WikiArticle key={`${page.id}-${language}`} page={page} manifest={manifest} language={language} /> : <section className="wiki-not-found"><h1>{zh ? '未找到知识条目' : 'Knowledge entry not found'}</h1><p>{zh ? '该地址不在本次导入的知识库索引中。' : 'This URL is not in the imported knowledge base.'}</p><Link to={WIKI_PATH}>{zh ? '返回知识库首页' : 'Return to the knowledge base'}</Link></section>)}
+    {manifest && !translated.loading && (section === '' ? <WikiHome manifest={manifest} language={language} /> : section === 'graph' ? <WikiGraph manifest={manifest} language={language} /> : section === 'quality' ? <WikiQuality manifest={manifest} language={language} /> : section === 'about' ? <WikiAbout manifest={manifest} language={language} /> : page ? <WikiArticle key={`${page.id}-${language}`} page={page} manifest={manifest} language={language} translationAvailable={translationAvailable} /> : <section className="wiki-not-found"><h1>{zh ? '未找到知识条目' : 'Knowledge entry not found'}</h1><p>{zh ? '该地址不在本次导入的知识库索引中。' : 'This URL is not in the imported knowledge base.'}</p><Link to={WIKI_PATH}>{zh ? '返回知识库首页' : 'Return to the knowledge base'}</Link></section>)}
   </DocsLayout>;
 }

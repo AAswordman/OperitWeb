@@ -2,7 +2,7 @@
 
 > This section is a standalone developer documentation area for building `Operit / Assistance` script packages and ToolPkg bundles.  
 > The primary source of truth is the repository itself, especially the `docs`, `examples`, and `examples/types` folders.  
-> Most detailed chapters currently fall back to the Chinese version, but the structure and routing are the same.
+> Use the language menu to switch between English and Simplified Chinese while staying on the same chapter.
 
 ## Start here
 

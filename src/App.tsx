@@ -3,6 +3,18 @@ import { HashRouter as Router } from 'react-router-dom';
 import { ConfigProvider, theme } from 'antd';
 import AppRoutes from './routing/AppRoutes';
 import SiteMetadata from './components/SiteMetadata';
+import { browserLanguage, isLanguage, languages, type LanguagePreference } from './config/languages';
+
+function getLanguagePreference(): LanguagePreference {
+  const linkLanguage = new URLSearchParams(window.location.search).get('lang');
+  if (isLanguage(linkLanguage)) return linkLanguage;
+  const savedLanguage = localStorage.getItem('language');
+  return isLanguage(savedLanguage) ? savedLanguage : 'auto';
+}
+
+function detectBrowserLanguage() {
+  return browserLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]);
+}
 
 const App: React.FC = () => {
   const [darkMode, setDarkMode] = useState(() => {
@@ -10,15 +22,22 @@ const App: React.FC = () => {
     // Subsequent explicit theme choices remain persistent.
     return localStorage.getItem('operit-theme-v2') !== 'light';
   });
-  const [language, setLanguage] = useState<'zh' | 'en'>(() => {
-    const savedLanguage = localStorage.getItem('language');
-    if (savedLanguage === 'zh' || savedLanguage === 'en') {
-      return savedLanguage;
+  const [languagePreference, setLanguagePreference] = useState(getLanguagePreference);
+  const [systemLanguage, setSystemLanguage] = useState(detectBrowserLanguage);
+  const language = languagePreference === 'auto' ? systemLanguage : languagePreference;
+
+  function setLanguage(value: LanguagePreference) {
+    const url = new URL(window.location.href);
+    if (value === 'auto') {
+      url.searchParams.delete('lang');
+      localStorage.removeItem('language');
+    } else {
+      url.searchParams.set('lang', value);
+      localStorage.setItem('language', value);
     }
-    // 获取浏览器语言
-    const browserLang = navigator.language.toLowerCase();
-    return browserLang.startsWith('zh') ? 'zh' : 'en';
-  });
+    window.history.replaceState(window.history.state, '', url);
+    setLanguagePreference(value);
+  }
   const [dpi, setDpi] = useState<number>(() => {
     const savedDpi = localStorage.getItem('dpi');
     const initialDpi = savedDpi ? parseFloat(savedDpi) : 100;
@@ -38,8 +57,20 @@ const App: React.FC = () => {
   }, [darkMode]);
 
   useEffect(() => {
-    localStorage.setItem('language', language);
-  }, [language]);
+    const onLanguageChange = () => setSystemLanguage(detectBrowserLanguage());
+    const onPopState = () => setLanguagePreference(getLanguagePreference());
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea === localStorage && (event.key === 'language' || event.key === null)) onPopState();
+    };
+    window.addEventListener('languagechange', onLanguageChange);
+    window.addEventListener('popstate', onPopState);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('languagechange', onLanguageChange);
+      window.removeEventListener('popstate', onPopState);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
 
   useEffect(() => {
     localStorage.setItem('dpi', dpi.toString());
@@ -63,6 +94,7 @@ const App: React.FC = () => {
 
   return (
     <ConfigProvider
+      locale={languages[language].antd}
       theme={{
         algorithm: darkMode ? theme.darkAlgorithm : theme.defaultAlgorithm,
         token: {
@@ -86,7 +118,7 @@ const App: React.FC = () => {
         <SiteMetadata language={language} />
         <AppRoutes
           darkMode={darkMode} setDarkMode={setDarkMode}
-          language={language} setLanguage={setLanguage}
+          language={language} languagePreference={languagePreference} setLanguage={setLanguage}
           dpi={dpi} setDpi={setDpi}
         />
       </Router>

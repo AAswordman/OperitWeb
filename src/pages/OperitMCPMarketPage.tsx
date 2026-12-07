@@ -14,6 +14,7 @@ import {
   UserOutlined,
 } from '@ant-design/icons';
 import { useSearchParams } from 'react-router-dom';
+import { languages, type Language } from '../config/languages';
 import OperitMarkdownPreview from '../components/OperitMarkdownPreview';
 import {
   MARKET_V2_PAGE_SIZE,
@@ -22,7 +23,9 @@ import {
   marketV2ApiVersion,
   marketV2VersionAsset,
   marketV2StaticUrl,
+  localizeMarketEntry,
   type MarketSort,
+  type MarketTranslations,
   type MarketV2Entry,
   type MarketV2ListPage,
   type MarketV2Manifest,
@@ -34,9 +37,7 @@ const { Title, Paragraph, Text, Link } = Typography;
 
 type MarketFilter = 'all' | 'script' | 'package' | 'skill' | 'mcp';
 
-interface OperitMCPMarketPageProps {
-  language: 'zh' | 'en';
-}
+interface OperitMCPMarketPageProps { language: Language }
 
 const SORTS: MarketSort[] = ['updated', 'likes', 'downloads'];
 const FILTERS: MarketFilter[] = ['all', 'script', 'package', 'skill', 'mcp'];
@@ -53,13 +54,6 @@ const parseSortFromQuery = (value: string | null): MarketSort => (
 const parseFilterFromQuery = (value: string | null): MarketFilter => (
   value === 'script' || value === 'package' || value === 'skill' || value === 'mcp' ? value : 'all'
 );
-
-const formatTime = (value?: string | null): string => {
-  if (!value) return '-';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString();
-};
 
 const typeLabel = (type: string, language: 'zh' | 'en'): string => {
   const zh: Record<string, string> = {
@@ -102,6 +96,28 @@ const stateColor = (state?: string): string => {
   return 'blue';
 };
 
+const stateLabels: Record<string, [string, string]> = {
+  approved: ['已通过', 'Approved'],
+  pending: ['待审核', 'Pending'],
+  changes_requested: ['待修改', 'Changes requested'],
+  rejected: ['未通过', 'Rejected'],
+  withdrawn: ['已撤回', 'Withdrawn'],
+};
+
+const categoryNamesZh: Record<string, string> = {
+  search_research: '搜索与研究',
+  dev_code: '开发工具',
+  automation_workflow: '自动化',
+  docs_knowledge: '文档与知识',
+  media_content: '媒体与内容',
+  chat_communication: '聊天与通信',
+  integration_api: '集成与 API',
+  system_data: '系统与数据',
+  business_productivity: '业务与效率',
+  life_entertainment: '生活与娱乐',
+  other: '其他',
+};
+
 const likeCountOf = (entry: MarketV2Entry): number => (
   entry.reactions?.find(item => item.reaction === '+1' || item.reaction === 'like')?.total || 0
 );
@@ -112,9 +128,10 @@ const sourceUrlOf = (entry: MarketV2Entry): string => entry.source?.url || '';
 
 const versionOf = (entry: MarketV2Entry): string => entry.latestVersion?.version || '';
 
-const categoryName = (manifest: MarketV2Manifest | null, categoryId?: string): string => (
-  manifest?.categories?.find(item => item.id === categoryId)?.name || categoryId || ''
-);
+const categoryName = (manifest: MarketV2Manifest | null, language: Language, categoryId?: string): string => {
+  if (!categoryId) return '';
+  return (language === 'zh' && categoryNamesZh[categoryId]) || manifest?.categories?.find(item => item.id === categoryId)?.name || categoryId;
+};
 
 const normalizeEntry = (entry: MarketV2Entry): MarketV2Entry => ({
   ...entry,
@@ -196,6 +213,12 @@ const uiText = {
 
 const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) => {
   const t = uiText[language];
+  const stateLabel = (state = 'approved') => stateLabels[state]?.[language === 'zh' ? 0 : 1] || state;
+  const formatTime = (value?: string | null) => {
+    if (!value) return '-';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(languages[language].tag);
+  };
   const [searchParams, setSearchParams] = useSearchParams();
   const page = parsePageFromQuery(searchParams.get('page'));
   const sort = parseSortFromQuery(searchParams.get('sort'));
@@ -210,6 +233,23 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
   const [error, setError] = useState<string | null>(null);
   const [searchText, setSearchText] = useState('');
   const [selectedEntry, setSelectedEntry] = useState<MarketV2Entry | null>(null);
+  const [showOriginal, setShowOriginal] = useState(false);
+  const [translations, setTranslations] = useState<MarketTranslations>();
+
+  useEffect(() => {
+    if (language !== 'en' || translations) return;
+    const controller = new AbortController();
+    void fetch(`${import.meta.env.BASE_URL}market-translations/en.json`, { signal: controller.signal })
+      .then(response => {
+        if (!response.ok) throw new Error(`Market translations unavailable (${response.status})`);
+        return response.json() as Promise<MarketTranslations>;
+      })
+      .then(setTranslations)
+      .catch(error => { if (!controller.signal.aborted) console.warn(error); });
+    return () => controller.abort();
+  }, [language, translations]);
+
+  const activeTranslations = language === 'en' ? translations : undefined;
 
   const setQuery = useCallback((next: { page?: number; sort?: MarketSort; filter?: MarketFilter }) => {
     const params = new URLSearchParams(searchParams);
@@ -254,25 +294,29 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
 
   const filteredItems = useMemo(() => {
     const query = searchText.trim().toLowerCase();
-    return items.filter(entry => {
-      if (filter !== 'all' && entry.type !== filter) return false;
-      if (!query) return true;
+    return items.flatMap(entry => {
+      if (filter !== 'all' && entry.type !== filter) return [];
+      const localized = localizeMarketEntry(entry, activeTranslations);
+      if (!query) return [{ entry, localized }];
       const haystack = [
         entry.title,
         entry.description,
         entry.detail,
+        localized.title,
+        localized.description,
+        localized.detail,
         entry.id,
         entry.authorId,
         entry.publisherId,
         entry.categoryId,
-        categoryName(manifest, entry.categoryId),
+        categoryName(manifest, language, entry.categoryId),
         sourceUrlOf(entry),
         entry.artifact?.projectId,
         entry.artifact?.runtimePkg,
       ].filter(Boolean).join(' ').toLowerCase();
-      return haystack.includes(query);
+      return haystack.includes(query) ? [{ entry, localized }] : [];
     });
-  }, [filter, items, manifest, searchText]);
+  }, [activeTranslations, filter, items, language, manifest, searchText]);
 
   const totalPages = Math.max(1, Math.ceil(total / MARKET_V2_PAGE_SIZE));
   const pageNumbers = useMemo(() => {
@@ -283,6 +327,7 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
 
   const openDetail = useCallback((entry: MarketV2Entry) => {
     setSelectedEntry(entry);
+    setShowOriginal(false);
   }, []);
 
   const closeDetail = useCallback(() => {
@@ -291,6 +336,11 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
 
   const selectedAssetId = selectedEntry ? firstAssetId(selectedEntry) : '';
   const selectedSourceUrl = selectedEntry ? sourceUrlOf(selectedEntry) : '';
+  const localizedDetail = selectedEntry && localizeMarketEntry(selectedEntry, activeTranslations);
+  const displayDetail = showOriginal ? selectedEntry : localizedDetail;
+  const hasTranslation = selectedEntry && localizedDetail && (
+    selectedEntry.title !== localizedDetail.title || selectedEntry.description !== localizedDetail.description || selectedEntry.detail !== localizedDetail.detail
+  );
 
   return (
     <main className="market-page">
@@ -350,7 +400,7 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
             <Alert className="market-empty" type="info" showIcon message={t.noData} />
           ) : (
             <Row gutter={[16, 16]}>
-              {filteredItems.map((entry, index) => {
+              {filteredItems.map(({ entry, localized }, index) => {
                 const assetId = firstAssetId(entry);
                 const sourceUrl = sourceUrlOf(entry);
                 return (
@@ -363,11 +413,11 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
                             <div className="market-item-cover-meta">
                               <Space size={6}>
                                 <Tag className="market-id-tag">{typeLabel(entry.type, language)}</Tag>
-                                <Tag color={stateColor(entry.stateCode)}>{entry.stateCode || 'approved'}</Tag>
+                                <Tag color={stateColor(entry.stateCode)}>{stateLabel(entry.stateCode)}</Tag>
                               </Space>
                               <Text className="market-cover-time">{formatTime(entry.updatedAt)}</Text>
                             </div>
-                            <Title level={4} className="market-item-title">{entry.title}</Title>
+                            <Title level={4} className="market-item-title">{localized.title}</Title>
                             {sourceUrl && (
                               <Link className="market-cover-repo" href={sourceUrl} target="_blank" rel="noreferrer">
                                 {sourceUrl.replace(/^https?:\/\//, '')}
@@ -376,10 +426,10 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
                           </div>
                           <div className="market-item-body">
                             <Paragraph className="market-item-description" ellipsis={{ rows: 3 }}>
-                              {entry.description || t.notProvided}
+                              {localized.description || t.notProvided}
                             </Paragraph>
                             <div className="market-item-tags">
-                              {entry.categoryId && <Tag className="market-chip">{categoryName(manifest, entry.categoryId)}</Tag>}
+                              {entry.categoryId && <Tag className="market-chip">{categoryName(manifest, language, entry.categoryId)}</Tag>}
                               {versionOf(entry) && <Tag className="market-chip">v{versionOf(entry)}</Tag>}
                               {marketV2ApiVersion(entry) && <Tag color={marketV2ApiVersion(entry) === '2.0.0' ? 'blue' : undefined}>API {marketV2ApiVersion(entry)}</Tag>}
                               {entry.artifact?.projectId && <Tag className="market-chip">{entry.artifact.projectId}</Tag>}
@@ -448,7 +498,7 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
         </section>
 
         <Drawer
-          title={selectedEntry?.title || t.detail}
+          title={displayDetail?.title || t.detail}
           open={Boolean(selectedEntry)}
           onClose={closeDetail}
           width={860}
@@ -461,7 +511,7 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
               <div className="market-detail-tags">
                 <Tag className="market-id-tag">{selectedEntry.id}</Tag>
                 <Tag className="market-chip">{typeLabel(selectedEntry.type, language)}</Tag>
-                <Tag color={stateColor(selectedEntry.stateCode)}>{selectedEntry.stateCode || 'approved'}</Tag>
+                <Tag color={stateColor(selectedEntry.stateCode)}>{stateLabel(selectedEntry.stateCode)}</Tag>
                 {versionOf(selectedEntry) && <Tag className="market-chip">v{versionOf(selectedEntry)}</Tag>}
                 {marketV2ApiVersion(selectedEntry) && <Tag color="blue">API {marketV2ApiVersion(selectedEntry)}</Tag>}
               </div>
@@ -483,8 +533,8 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
                 <Descriptions.Item label="ID">{selectedEntry.id}</Descriptions.Item>
                 <Descriptions.Item label={t.author}>{selectedEntry.author?.login || selectedEntry.authorId || t.notProvided}</Descriptions.Item>
                 <Descriptions.Item label={t.publisher}>{selectedEntry.publisher?.login || selectedEntry.publisherId || t.notProvided}</Descriptions.Item>
-                <Descriptions.Item label={t.category}>{categoryName(manifest, selectedEntry.categoryId) || t.notProvided}</Descriptions.Item>
-                <Descriptions.Item label={t.state}>{selectedEntry.stateCode || t.notProvided}</Descriptions.Item>
+                <Descriptions.Item label={t.category}>{categoryName(manifest, language, selectedEntry.categoryId) || t.notProvided}</Descriptions.Item>
+                <Descriptions.Item label={t.state}>{selectedEntry.stateCode ? stateLabel(selectedEntry.stateCode) : t.notProvided}</Descriptions.Item>
                 <Descriptions.Item label={t.createdAt}>{formatTime(selectedEntry.createdAt)}</Descriptions.Item>
                 <Descriptions.Item label={t.updatedAt}>{formatTime(selectedEntry.updatedAt)}</Descriptions.Item>
                 <Descriptions.Item label={t.publishedAt}>{formatTime(selectedEntry.publishedAt)}</Descriptions.Item>
@@ -527,15 +577,19 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
                 </Card>
               )}
 
+              {hasTranslation && <Space wrap>
+                <Text type="secondary">{showOriginal ? 'Original content' : 'Machine-translated content'}</Text>
+                <Button size="small" onClick={() => setShowOriginal(value => !value)}>{showOriginal ? 'Show translation' : 'Show original'}</Button>
+              </Space>}
               <Card title={t.description}>
                 <div className="market-detail-summary market-detail-section-content">
-                  {selectedEntry.description ? <OperitMarkdownPreview content={selectedEntry.description} /> : <Text type="secondary">{t.notProvided}</Text>}
+                  {displayDetail?.description ? <OperitMarkdownPreview content={displayDetail.description} /> : <Text type="secondary">{t.notProvided}</Text>}
                 </div>
               </Card>
 
               <Card title={t.detailContent}>
                 <div className="market-detail-summary market-detail-section-content">
-                  {selectedEntry.detail ? <OperitMarkdownPreview content={selectedEntry.detail} /> : <Text type="secondary">{t.notProvided}</Text>}
+                  {displayDetail?.detail ? <OperitMarkdownPreview content={displayDetail.detail} /> : <Text type="secondary">{t.notProvided}</Text>}
                 </div>
               </Card>
 

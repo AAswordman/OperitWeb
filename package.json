@@ -11,6 +11,7 @@
     "export-pdf": "node generate-pdfs.mjs",
     "validate:plugin-denylist": "node scripts/validate-plugin-denylist.mjs",
     "test:market-v2": "pnpm --dir workers/market test",
+    "refresh:market-en": "node scripts/refresh-market-english.mjs",
     "test:site": "node --test tests/site-routing.test.mjs",
     "test:site:smoke": "node scripts/test-site-smoke.mjs",
     "sync:operit-wiki": "node scripts/sync-operit-wiki.mjs",

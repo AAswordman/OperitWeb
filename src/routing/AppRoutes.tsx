@@ -55,7 +55,7 @@ export default function AppRoutes(preferences: SitePreferences) {
             <Route path="quick-start" element={<MarkdownRenderer file="quick-start" language={language} />} />
             <Route path="ai-provider-basics" element={<MarkdownRenderer file="ai-provider-basics" language={language} />} />
             <Route path="faq" element={<MarkdownRenderer file="faq" language={language} />} />
-            <Route path="tools-and-features/return-code-generator" element={<ReturnCodeGeneratorPage />} />
+            <Route path="tools-and-features/return-code-generator" element={<ReturnCodeGeneratorPage language={language} />} />
             <Route path=":category/*" element={<GuideContent language={language} />} />
           </Route>
         </Route>

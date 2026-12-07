@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Card, Input, Button, Space, message, Typography } from 'antd';
 import { CopyOutlined, ReloadOutlined } from '@ant-design/icons';
+import type { Language } from '../config/languages';
 
 const { Paragraph, Text } = Typography;
 
-const ReturnCodeGenerator: React.FC = () => {
+const ReturnCodeGenerator: React.FC<{ language: Language }> = ({ language }) => {
+  const zh = language === 'zh';
   const [invitationCode, setInvitationCode] = useState('');
   const [deviceId, setDeviceId] = useState('');
   const [generatedCode, setGeneratedCode] = useState('');
@@ -84,16 +86,17 @@ const ReturnCodeGenerator: React.FC = () => {
     const cleanDeviceId = deviceId.trim();
     
     if (!cleanInvitationCode || !cleanDeviceId) {
-      message.error('请输入有效的分享语或邀请码');
+      message.error(zh ? '请输入有效的分享语或邀请码' : 'Enter a valid invitation message or code');
       return;
     }
     
     try {
       const confirmationCode = await generateConfirmationCode(cleanInvitationCode, cleanDeviceId);
       setGeneratedCode(confirmationCode);
-      message.success('返回码生成成功！');
+      message.success(zh ? '返回码生成成功！' : 'Return code generated');
     } catch (error) {
-      message.error('生成返回码失败: ' + (error as Error).message);
+      message.error(zh ? '生成返回码失败' : 'Unable to generate the return code');
+      console.error(error);
     }
   };
 
@@ -102,28 +105,28 @@ const ReturnCodeGenerator: React.FC = () => {
     
     try {
       await navigator.clipboard.writeText(generatedCode);
-      message.success('复制成功！');
+      message.success(zh ? '复制成功！' : 'Copied');
     } catch {
-      message.error('复制失败，请手动复制');
+      message.error(zh ? '复制失败，请手动复制' : 'Unable to copy. Select and copy the code manually.');
     }
   };
 
   return (
     <Card 
-      title="邀请返回码生成工具" 
+      title={zh ? '邀请返回码生成工具' : 'Invitation return code generator'}
       style={{ width: '100%' }}
     >
       <Space direction="vertical" size="middle" style={{ width: '100%' }}>
         <div>
           <Paragraph>
-            通过此工具，您可以为被邀请用户生成有效的返回码。只需输入您的邀请码和对方的设备ID，点击生成按钮即可。
+            {zh ? '粘贴邀请信息或输入邀请码，生成可分享的返回码。' : 'Paste an invitation message or enter an invitation code to generate a shareable return code.'}
           </Paragraph>
         </div>
 
         <div>
-          <Text strong>分享语或邀请码:</Text>
+          <Text strong>{zh ? '分享语或邀请码' : 'Invitation message or code'}</Text>
           <Input
-            placeholder="请粘贴分享语，将自动提取邀请信息"
+            placeholder={zh ? '请粘贴分享语，将自动提取邀请信息' : 'Paste the invitation message to extract its code'}
             value={invitationCode}
             onChange={handleInvitationCodeChange}
             style={{ marginTop: 8 }}
@@ -131,7 +134,7 @@ const ReturnCodeGenerator: React.FC = () => {
         </div>
 
         <div>
-          <Text strong>设备ID (已随机生成):</Text>
+          <Text strong>{zh ? '随机生成的设备 ID' : 'Randomly generated device ID'}</Text>
           <Input.Group compact style={{ marginTop: 8 }}>
             <Input
               value={deviceId}
@@ -141,7 +144,7 @@ const ReturnCodeGenerator: React.FC = () => {
             <Button
               icon={<ReloadOutlined />}
               onClick={() => setDeviceId(generateRandomDeviceId())}
-              title="重新生成随机设备ID"
+              title={zh ? '重新生成随机设备 ID' : 'Generate a new device ID'}
             />
           </Input.Group>
         </div>
@@ -151,12 +154,12 @@ const ReturnCodeGenerator: React.FC = () => {
           onClick={handleGenerateCode}
           style={{ width: '100%' }}
         >
-          生成返回码
+          {zh ? '生成返回码' : 'Generate return code'}
         </Button>
 
         {generatedCode && (
           <div>
-            <Text strong>返回码：</Text>
+            <Text strong>{zh ? '返回码' : 'Return code'}</Text>
             <Input.Group compact style={{ marginTop: 8 }}>
               <Input
                 value={generatedCode}
@@ -166,11 +169,11 @@ const ReturnCodeGenerator: React.FC = () => {
               <Button
                 icon={<CopyOutlined />}
                 onClick={copyToClipboard}
-                title="复制到剪贴板"
+                title={zh ? '复制到剪贴板' : 'Copy to clipboard'}
               />
             </Input.Group>
             <Paragraph type="secondary" style={{ marginTop: 8, fontSize: 12 }}>
-              返回码格式：设备ID:签名
+              {zh ? '返回码格式为设备 ID:签名' : 'Return code format is device ID:signature'}
             </Paragraph>
           </div>
         )}
@@ -179,4 +182,4 @@ const ReturnCodeGenerator: React.FC = () => {
   );
 };
 
-export default ReturnCodeGenerator; 
+export default ReturnCodeGenerator;

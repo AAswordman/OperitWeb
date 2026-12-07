@@ -237,18 +237,44 @@ try {
     assert.equal(await hash(), '#/v2/download');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'site-content');
   });
+  await check('language follows the browser, supports an explicit deep link and skips unsupported preferences', async () => {
+    const context = await browser.createBrowserContext();
+    try {
+      const tab = await context.newPage();
+      await tab.evaluateOnNewDocument(() => {
+        window.testLocales = ['fr-CA', 'zh-TW', 'en-GB'];
+        Object.defineProperty(navigator, 'languages', { get: () => window.testLocales });
+      });
+      const url = new URL(baseUrl);
+      url.searchParams.set('lang', 'en');
+      url.hash = '/v2/guide';
+      await tab.goto(url.href, { waitUntil: 'domcontentloaded' });
+      await tab.waitForFunction(() => document.documentElement.lang === 'en');
+      assert.equal(await tab.$eval('.site-language-select', select => select.value), 'en');
+      await tab.select('.site-language-select', 'auto');
+      await tab.waitForFunction(() => document.querySelector('.markdown-body')?.lang === 'zh-CN');
+      assert.equal(await tab.evaluate(() => localStorage.getItem('language')), null);
+      assert.equal(await tab.evaluate(() => new URL(location.href).searchParams.has('lang')), false);
+      await tab.evaluate(() => {
+        window.testLocales = ['fr-CA'];
+        window.dispatchEvent(new Event('languagechange'));
+      });
+      await tab.waitForFunction(() => document.querySelector('.markdown-body')?.lang === 'en');
+      assert.equal(await tab.evaluate(() => location.hash), '#/v2/guide');
+    } finally {
+      await context.close();
+    }
+  });
   await check('English and light theme work on generation-two docs', async () => {
     await open('/v2/guide', '.markdown-body');
+    await page.select('.site-language-select', 'en');
     await page.click('.site-settings-trigger');
-    await page.$eval('#site-settings button', () => {
-      const buttons = [...document.querySelectorAll('#site-settings button')];
-      buttons.find(button => button.textContent.includes('EN')).click();
-    });
     await page.waitForFunction(() => document.documentElement.lang === 'en');
     await page.waitForFunction(() => document.querySelector('.markdown-body h1')?.textContent === 'Operit 2 Guides');
     await page.$eval('#site-settings', () => [...document.querySelectorAll('#site-settings button')].find(button => button.textContent.includes('Light')).click());
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-theme'));
     assert.match(await page.title(), /Operit 2 Guides/);
+    assert.equal(await page.evaluate(() => new URL(location.href).searchParams.get('lang')), 'en');
   });
   await check('English download page lists every platform with its own beta entry', async () => {
     // Close the open preferences popover before using the product navigation.

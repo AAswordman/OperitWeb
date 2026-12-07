@@ -2,8 +2,7 @@ import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { getRouteMetadata } from '../config/routeMetadata';
 import { resolveLegacyPath } from '../routing/paths';
-
-type Language = 'zh' | 'en';
+import { languages, type Language } from '../config/languages';
 
 interface SiteMetadataProps {
   language: Language;
@@ -59,7 +58,7 @@ export default function SiteMetadata({ language }: SiteMetadataProps) {
     const currentUrl = window.location.href;
 
     document.title = title;
-    document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
+    document.documentElement.lang = languages[language].tag;
 
     const metaValues = new Map<string, string>([
       ['description', description],

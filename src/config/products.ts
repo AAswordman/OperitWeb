@@ -1,4 +1,5 @@
-export type Language = 'zh' | 'en';
+import type { Language } from './languages';
+export type { Language } from './languages';
 export type ProductGeneration = 'v1' | 'v2';
 export type LocalizedText = Record<Language, string>;
 

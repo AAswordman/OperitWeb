@@ -25,6 +25,14 @@ pnpm dev
 - 教程版本选择：`http://localhost:5173/#/guide`
 - 下载版本选择：`http://localhost:5173/#/download`
 
+## 网站语言
+
+页面顶部可选简体中文、English 或跟随浏览器。分享指定语言的链接时，把 `?lang=en` 或 `?lang=zh` 放在 `#` 前，例如 `/?lang=en#/v2/guide`。选择跟随浏览器后，网站按浏览器的偏好顺序匹配语言，找不到匹配项时用英文。
+
+文档的中英文版本使用同一个文件名，分别放在对应根目录的 `zh` 和 `en` 下。源码 Wiki 的英文目录、全文索引和走查摘要与中文快照使用同一个修订号。更新 Wiki 快照后需要同步更新英文资源，英文页面会对缺少译文的正文标明中文回退。原始审核附件、事实和证据可供核对。
+
+插件市场的英语译文存放在 `public/market-translations/en.json`，页面按原文逐字段匹配。更新市场译文时，设置具备 Cloud Translation 权限的 `GOOGLE_TRANSLATE_API_KEY`，运行 `pnpm refresh:market-en`。命令读取公开目录并复用原文未变的译文。目录中新增或更新的文本在刷新译文之前会显示原文。
+
 ## 常用脚本
 
 - `pnpm dev`

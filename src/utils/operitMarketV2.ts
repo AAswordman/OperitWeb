@@ -87,6 +87,20 @@ export interface MarketV2ListPage {
   items?: MarketV2Entry[];
 }
 
+const localizableFields = ['title', 'description', 'detail'] as const;
+export type MarketTranslations = Record<string, Partial<Record<typeof localizableFields[number], [original: string, translation: string]>>>;
+
+export function localizeMarketEntry(entry: MarketV2Entry, translations?: MarketTranslations): MarketV2Entry {
+  const fields = translations?.[entry.id];
+  if (!fields) return entry;
+  const localized = { ...entry };
+  for (const field of localizableFields) {
+    const pair = fields[field];
+    if (pair && entry[field] === pair[0]) localized[field] = pair[1];
+  }
+  return localized;
+}
+
 export interface MarketV2EntryShard {
   ok?: boolean;
   marketVersion?: number;
