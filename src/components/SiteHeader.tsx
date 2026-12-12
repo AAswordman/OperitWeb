@@ -65,8 +65,7 @@ export default function SiteHeader(props: SitePreferences) {
   </div>;
 
   const resources = <>
-    <Link to={SHARED_PATHS.pluginGuide} onClick={close} aria-current={navigation.developerDocs ? 'page' : undefined}>{zh ? '插件开发文档' : 'Developer docs'}<span>{zh ? '构建与发布插件' : 'Build and publish plugins'}</span></Link>
-    <Link to="/project-update" onClick={close}>{zh ? '项目近况与支持' : 'Project & support'}<span>{zh ? '了解进展，支持开发' : 'Updates and supporting development'}</span></Link>
+    <Link to={SHARED_PATHS.pluginGuide} onClick={close} aria-current={navigation.developerDocs ? 'page' : undefined}>{zh ? '插件开发文档' : 'Developer docs'}</Link>
     <a href="https://github.com/AAswordman/Operit/discussions" target="_blank" rel="noopener noreferrer">{zh ? '社区交流' : 'Community'}<ArrowUpOutlined className="site-external-arrow" /></a>
     <a href="https://github.com/AAswordman/Operit" target="_blank" rel="noopener noreferrer">GitHub<ArrowUpOutlined className="site-external-arrow" /></a>
   </>;
@@ -76,35 +75,31 @@ export default function SiteHeader(props: SitePreferences) {
     <header className={`site-header${docs.active ? ' site-header-docs' : ''}`} ref={headerRef} onBlur={event => { if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setPanel(null); }}>
       <div className="site-header-inner">
         <Brand onClick={close} />
-        {product && <Link className="site-header-generation" to={product.homePath} aria-label={product.name}>{product.number}</Link>}
         <nav className="site-navigation" aria-label={zh ? '主导航' : 'Main navigation'}>
           <div className="site-navigation-item">
-            <button ref={productsButton} className="site-version-trigger" aria-expanded={panel === 'products'} aria-controls="site-products" onClick={() => toggle('products')}>{product?.name ?? (zh ? '产品' : 'Products')}<DownOutlined /></button>
-            {panel === 'products' && <section id="site-products" className="site-dropdown site-product-menu" aria-label={zh ? '切换产品' : 'Switch product'}>
-              <span className="site-overline">{zh ? '选择产品' : 'CHOOSE YOUR PRODUCT'}</span>
+            <button ref={productsButton} className={`site-version-trigger${pathname === product?.homePath ? ' is-current' : ''}`} aria-expanded={panel === 'products'} aria-controls="site-products" onClick={() => toggle('products')}>{zh ? '产品' : 'Products'}<DownOutlined /></button>
+            {panel === 'products' && <section id="site-products" className="site-dropdown site-product-menu" aria-label={zh ? '选择产品' : 'Choose a product'}>
+              {(navigation.guides || navigation.downloads) && <span className="site-overline">{navigation.guides ? (zh ? '切换教程版本' : 'Switch guides') : (zh ? '切换下载版本' : 'Switch downloads')}</span>}
               {PRODUCT_ORDER.map(id => {
                 const item = PRODUCTS[id];
                 return <Link key={id} to={getProductSwitchPath(pathname, item)} onClick={close} aria-current={product?.id === id ? 'true' : undefined}>
-                  <span className="site-menu-product-icon">{item.number}</span>
-                  <span><strong>{item.name}<span className="site-small-label">{item.status[language]}</span></strong><span className="site-product-description">{item.description[language]}</span></span>
+                  <strong>{item.name}<span className="site-small-label">{item.status[language]}</span></strong>
                   {product?.id === id ? <CheckOutlined /> : <ArrowRightOutlined />}
                 </Link>;
               })}
-              <Link className="site-all-products" to={SHARED_PATHS.home} onClick={close}>{zh ? '网站首页' : 'Website home'}<ArrowRightOutlined /></Link>
             </section>}
           </div>
-          {product && <Link to={product.homePath} onClick={close} aria-current={pathname === product.homePath ? 'page' : undefined}>{zh ? '概览' : 'Overview'}</Link>}
           <Link to={guidePath} onClick={close} aria-current={navigation.guides ? 'page' : undefined}>{zh ? '教程' : 'Guides'}</Link>
           <Link to={SHARED_PATHS.market} onClick={close} aria-current={navigation.market ? 'page' : undefined}>{zh ? '插件市场' : 'Marketplace'}</Link>
           <div className="site-navigation-item">
             <button ref={resourcesButton} aria-expanded={panel === 'resources'} aria-controls="site-resources" onClick={() => toggle('resources')} className={navigation.developerDocs ? 'is-current' : undefined}>{zh ? '资源' : 'Resources'}<DownOutlined /></button>
-            {panel === 'resources' && <nav id="site-resources" className="site-dropdown site-resources-menu" aria-label={zh ? '资源导航' : 'Resources'}>{resources}</nav>}
+            {panel === 'resources' && <section id="site-resources" className="site-dropdown site-resources-menu" aria-label={zh ? '资源导航' : 'Resources'}>{resources}</section>}
           </div>
         </nav>
         <div className="site-header-tools">
           <Link className="site-account" to={SHARED_PATHS.account} onClick={close}>{zh ? '个人中心' : 'My account'}</Link>
           <label className="site-language site-icon-button" title={zh ? '语言' : 'Language'}>
-            <GlobalOutlined aria-hidden="true" />
+            <GlobalOutlined aria-hidden="true" /><span className="site-language-label">{zh ? '语言' : 'Language'}</span>
             <select className="site-language-select" aria-label={zh ? '语言' : 'Language'} value={languagePreference} onChange={event => setLanguage(isLanguage(event.target.value) ? event.target.value : 'auto')}>
               <option value="auto">{zh ? '跟随浏览器' : 'Follow browser'}</option>
               {Object.entries(languages).map(([value, locale]) => <option key={value} value={value} lang={locale.tag}>{locale.name}</option>)}
@@ -113,7 +108,7 @@ export default function SiteHeader(props: SitePreferences) {
           <div className="site-settings-wrap"><button ref={settingsButton} className="site-icon-button site-settings-trigger" aria-label={zh ? '网站设置' : 'Site settings'} aria-expanded={panel === 'settings'} aria-controls="site-settings" onClick={() => toggle('settings')}><SettingOutlined /></button>
             {panel === 'settings' && <section id="site-settings" className="site-settings-panel" aria-label={zh ? '网站设置' : 'Site settings'}><h2>{zh ? '按你的习惯' : 'Make it yours'}</h2>{preferences}</section>}
           </div>
-          <Link to={downloadPath} className="site-header-start" onClick={close}><span className="site-download-label-full">{zh ? (product ? `下载 ${product.name}` : '下载 Operit') : (product ? `Get ${product.name}` : 'Download')}</span><span className="site-download-label-compact">{zh ? '下载' : 'Download'}</span><ArrowRightOutlined /></Link>
+          <Link to={downloadPath} aria-current={navigation.downloads ? 'page' : undefined} className="site-header-start" onClick={close}><span className="site-download-label-full">{zh ? (product ? `下载 ${product.name}` : '下载 Operit') : (product ? `Get ${product.name}` : 'Download')}</span><span className="site-download-label-compact">{zh ? '下载' : 'Download'}</span><ArrowRightOutlined /></Link>
           {docs.active && <button ref={docs.triggerRef} type="button" className="docs-directory-trigger" aria-label={zh ? '打开文档目录' : 'Open documentation contents'} aria-expanded={docs.open} aria-haspopup="dialog" onClick={() => { close(); docs.setOpen(true); }}><UnorderedListOutlined /><span>{zh ? '目录' : 'Contents'}</span></button>}
           <button ref={mobileButton} className="site-icon-button site-mobile-trigger" aria-label={zh ? '打开网站导航' : 'Open site navigation'} aria-expanded={mobileOpen} onClick={() => { docs.setOpen(false); setMobileOpen(true); }}><MenuOutlined /></button>
         </div>
@@ -138,13 +133,20 @@ export default function SiteHeader(props: SitePreferences) {
           <div className="site-mobile-products">{PRODUCT_ORDER.map(id => <Link key={id} to={getProductSwitchPath(pathname, PRODUCTS[id])} onClick={close} aria-current={product?.id === id ? 'true' : undefined}>{PRODUCTS[id].name}{product?.id === id && <CheckOutlined />}</Link>)}</div>
         </section>
         <section className="site-mobile-section">
-          <h2>{zh ? '共享生态与资源' : 'Ecosystem & resources'}</h2>
+          <h2>{zh ? '资源' : 'Resources'}</h2>
           <Link to={SHARED_PATHS.market} onClick={close} aria-current={navigation.market ? 'page' : undefined}>{zh ? '插件市场' : 'Marketplace'}<ArrowRightOutlined /></Link>
           {resources}
           <Link to={SHARED_PATHS.account} onClick={close}>{zh ? '个人中心' : 'My account'}<ArrowRightOutlined /></Link>
         </section>
       </nav>
-      <div className="site-mobile-preferences"><h2>{zh ? '外观与偏好' : 'Preferences'}</h2>{preferences}</div>
+      <div className="site-mobile-preferences">
+        <h2>{zh ? '外观与偏好' : 'Preferences'}</h2>
+        {preferences}
+        <label className="site-preference-row"><span>{zh ? '语言' : 'Language'}</span><select value={languagePreference} onChange={event => setLanguage(isLanguage(event.target.value) ? event.target.value : 'auto')}>
+          <option value="auto">{zh ? '跟随浏览器' : 'Follow browser'}</option>
+          {Object.entries(languages).map(([value, locale]) => <option key={value} value={value} lang={locale.tag}>{locale.name}</option>)}
+        </select></label>
+      </div>
     </Drawer>
   </>;
 }

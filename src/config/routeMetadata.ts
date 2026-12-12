@@ -42,8 +42,5 @@ export function getRouteMetadata(pathname: string, language: Language): RouteMet
   if (pathname === SHARED_PATHS.market) {
     return { title: zh ? 'Operit 插件市场 | 一代与二代共享生态' : 'Operit Plugin Market | One Shared Ecosystem', description: zh ? 'Operit 1 与 Operit 2 共用的插件市场。浏览 MCP、Skill 和脚本扩展，安装前查看应用版本要求。' : 'One plugin marketplace for Operit 1 and Operit 2. Browse MCP, Skill and script extensions, and check app-version requirements.', locale };
   }
-  if (pathname === '/project-update') {
-    return { title: zh ? 'Operit AI 项目近况与赞助说明' : 'Operit AI Project Update and Sponsorship Note', description: zh ? '查看 Operit AI 关于官网赞助、项目维护节奏、社区建设与后续规划的完整说明。' : 'Read the Operit AI statement about sponsorship, project maintenance, community building and future plans.', locale };
-  }
   return { title: zh ? 'Operit 官方网站 | 一代与二代，共享插件生态' : 'Operit Official Website | Two Generations, One Ecosystem', description: zh ? '了解 Operit 1 与全平台 Operit 2。iOS、macOS 公测已开放，其他平台内测逐步开放，两代共用插件市场。' : 'Explore Operit 1 and cross-platform Operit 2. iOS and macOS public betas are live; private access to other platforms opens gradually. One shared plugin marketplace.', locale };
 }

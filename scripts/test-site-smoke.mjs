@@ -109,11 +109,11 @@ try {
   });
   for (const path of ['/', '/v2']) {
     await check(`${path} platform links open the public TestFlight invite rather than an unavailable dialog`, async () => {
-      await open(path, '.release-platform-ribbon');
-      for (const selector of ['.release-platform-ribbon', '.release-platform-list']) {
-        const links = await hrefs(selector);
-        assert.equal(links.filter(href => href === testFlightUrl).length, 2);
-      }
+      await open(path, '.release-platform-list');
+      const links = await hrefs('.release-platform-list');
+      assert.equal(links.filter(href => href === testFlightUrl).length, 2);
+      assert(links.includes('#/v2/download'));
+      assert.equal(links.includes('#/v1'), path === '/');
       assert.match(await page.$eval('.release-hero-content', element => element.textContent), /全平台/);
       assert.match(await page.$eval('.release-world-copy', element => element.textContent), /其他平台正在内测.*逐步开放/s);
       assert.equal(await page.$('.ant-modal'), null);
@@ -561,28 +561,46 @@ try {
   }
   await applyPreferences('zh', 'dark');
   for (const width of [320, 390, 1440]) {
-    await check(`Operit 2 retains its starfield and oversized gradient number at ${width}px`, async () => {
+    await check(`Operit scroll scenes, navigation and motion controls work in both directions at ${width}px`, async () => {
       await page.setViewport({ width, height: 900 });
-      await open('/v2', '.release-two');
-      await page.waitForSelector('.site-starfield canvas');
-      const brand = await page.$eval('.release-two', element => {
-        const style = getComputedStyle(element);
-        const rect = element.getBoundingClientRect();
-        const wordSize = parseFloat(getComputedStyle(document.querySelector('.release-wordmark > span:first-child')).fontSize);
-        return { size: parseFloat(style.fontSize), wordSize, gradient: style.backgroundImage,
-          transform: style.transform, shadow: style.filter, left: rect.left, right: rect.right };
-      });
-      assert(brand.size > brand.wordSize * 1.5, JSON.stringify(brand));
-      assert.match(brand.gradient, /linear-gradient/);
-      assert.notEqual(brand.transform, 'none');
-      assert.match(brand.shadow, /drop-shadow/);
-      assert(brand.left >= 0 && brand.right <= width, JSON.stringify(brand));
-      assert.equal(await page.$$eval('.release-orbit', elements => elements.length), 2);
-      assert.equal(await page.$('.product-navigation'), null);
-      await open('/v2/guide', '.markdown-body');
+      await open('/', '.orbit-camera canvas');
       assert.equal(await page.$('.site-starfield'), null);
+      assert.deepEqual(await hrefs('.release-actions'), ['#/v2']);
+      const number = await page.$eval('.release-two', element => {
+        const style = getComputedStyle(element);
+        return [style.backgroundImage, style.filter, style.transform];
+      });
+      assert.match(number[0], /linear-gradient/);
+      assert.match(number[1], /drop-shadow/);
+      assert.notEqual(number[2], 'none');
+      await page.click('.orbit-toggle');
+      await page.waitForSelector('.release-page[data-paused="true"]');
+      await page.click('.release-controls button:first-child');
+      await page.waitForFunction(() => getComputedStyle(document.querySelector('.opening-copy')).opacity === '1');
+      await page.waitForSelector('.launch-docked');
+      for (const step of [0, 1, 2, 1, 0]) {
+        await page.evaluate(target => {
+          const box = document.querySelector('.launch-film').getBoundingClientRect();
+          window.scrollBy({ top: box.top + (box.height - innerHeight) * (target + 2) / 5, behavior: 'instant' });
+        }, step);
+        await page.waitForSelector(`.film-stage[data-scene="${step + 2}"]`);
+        assert.equal(await page.$eval('.story-options button[aria-pressed=true]', button => button.textContent), ['手机交代', '电脑执行', '双向同步'][step]);
+        assert(await page.$eval('.relay-label', label => label.getBoundingClientRect().top > 60));
+        assert(await page.$eval('.story-frame', frame => frame.getBoundingClientRect().bottom <= innerHeight));
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await page.waitForSelector('.site-launch:not(.launch-docked) .release-hero > .launch-width:not([inert])');
     });
   }
+  await check('reduced motion provides a static, manually navigable story', async () => {
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }]);
+    await open('/', '.story-stage');
+    assert.equal(await page.$eval('.story-stage', element => getComputedStyle(element).position), 'static');
+    assert.equal(await page.$eval('.orbit-toggle', element => getComputedStyle(element).display), 'none');
+    await page.click('.story-options button:last-child');
+    await page.waitForSelector('.device-story[data-step="2"]');
+    await page.emulateMediaFeatures([]);
+  });
   await check('generation-two screenshot mode also hides all navigation', async () => {
     await open('/v2/guide?mode=screenshot', '.markdown-body-screenshot');
     for (const selector of ['.site-header', '.product-navigation', '.docs-sidebar', '.docs-mobile-toolbar', '.markdown-edit-bar']) assert.equal(await page.$(selector), null);

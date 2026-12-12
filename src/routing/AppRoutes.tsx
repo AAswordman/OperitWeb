@@ -28,7 +28,6 @@ const OperitReviewerApplyPage = lazy(() => import('../pages/OperitReviewerApplyP
 const OperitOwnerAdminPage = lazy(() => import('../pages/OperitOwnerAdminPage'));
 const OperitMCPMarketPage = lazy(() => import('../pages/OperitMCPMarketPage'));
 const OperitMarketReviewPage = lazy(() => import('../pages/OperitMarketReviewPage'));
-const ProjectUpdatePage = lazy(() => import('../pages/ProjectUpdatePage'));
 const NotFoundPage = lazy(() => import('../pages/NotFoundPage'));
 
 // Product pages live under generation namespaces. Account, market and developer
@@ -83,7 +82,7 @@ export default function AppRoutes(preferences: SitePreferences) {
       <Route path="operit-owner-admin" element={<OperitOwnerAdminPage language={language} />} />
       <Route path="operit-market-review" element={<OperitMarketReviewPage language={language} />} />
       <Route path="operit-submission-center/*" element={<OperitSubmissionCenterPage language={language} />} />
-      <Route path="project-update" element={<ProjectUpdatePage darkMode={darkMode} language={language} />} />
+      <Route path="project-update" element={<LegacyRedirect />} />
       <Route path={SHARED_PATHS.market} element={<OperitMCPMarketPage language={language} />} />
       <Route path="*" element={<NotFoundPage language={language} />} />
     </Route>
