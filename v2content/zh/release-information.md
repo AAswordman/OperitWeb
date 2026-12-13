@@ -6,6 +6,7 @@ Operit 2 是**全平台产品**，不只面向 iOS 和 macOS。
 
 - **iOS 公测已开放**：[通过 TestFlight 加入公测](https://testflight.apple.com/join/hzq2xRrH)。
 - **macOS 公测已开放**：[通过 TestFlight 加入公测](https://testflight.apple.com/join/hzq2xRrH)。
+- **鸿蒙内测已开放**：[通过 AppGallery 加入鸿蒙内测](https://appgallery.huawei.com/link/invite-test-wap?taskId=64c7f03baa86d8c6a4c6da2193709abf&invitationCode=8QNRtfNMcoi)。
 - **其他平台正在内测**：参与入口将逐步开放，具体安排以官方公告为准。
 
 iOS 与 macOS 共用上面的 TestFlight 公测邀请链接。也可以前往[二代下载页](/#/v2/download)按平台选择入口。
