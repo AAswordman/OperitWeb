@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownOutlined, ArrowRightOutlined, ArrowUpOutlined, PauseOutlined, CaretRightFilled, GithubOutlined, AppleFilled, AndroidFilled, DesktopOutlined } from '@ant-design/icons';
 import Footer from '../components/Footer';
-import { PRODUCTS, SHARED_PATHS, OPERIT_V2_PUBLIC_BETAS, type Language } from '../config/products';
+import { PRODUCTS, SHARED_PATHS, OPERIT_V2_PUBLIC_BETAS, OPERIT_V2_HARMONYOS_BETA_URL, type Language } from '../config/products';
 import OrbitScene from './OrbitScene';
 import './LaunchPage.css';
 
@@ -133,10 +133,11 @@ export default function LaunchPage({ language, productPage = false }: LaunchPage
       <section className="release-world launch-width" aria-labelledby="platform-title">
         <div className="release-world-copy">
           <h2 id="platform-title">{zh ? '体验 Operit 2' : 'Try Operit 2'}</h2>
-          <p>{zh ? 'iOS 与 macOS 已开放 TestFlight 公测。其他平台正在内测，参与入口将逐步开放。' : 'Public betas are available on iOS and macOS via TestFlight. Private testing on other platforms is rolling out gradually.'}</p>
+          <p>{zh ? 'iOS 与 macOS 已开放 TestFlight 公测，鸿蒙已开放 AppGallery 内测。其他平台正在逐步开放。' : 'iOS and macOS public betas are open on TestFlight. HarmonyOS private testing is now available through AppGallery.'}</p>
           <a href="https://github.com/AAswordman/Operit2" target="_blank" rel="noopener noreferrer"><GithubOutlined />{zh ? '在 GitHub 查看源码' : 'View source on GitHub'}</a>
         </div>
         <div className="release-platform-list">
+          <a href={OPERIT_V2_HARMONYOS_BETA_URL} target="_blank" rel="noopener noreferrer"><DesktopOutlined />{zh ? '鸿蒙' : 'HarmonyOS'}<small>{zh ? 'AppGallery 内测' : 'AppGallery beta'}</small><ArrowRightOutlined /></a>
           {OPERIT_V2_PUBLIC_BETAS.map(platform => <a key={platform.id} href={platform.url} target="_blank" rel="noopener noreferrer">
             {platform.id === 'ios' ? <AppleFilled /> : <DesktopOutlined />}{platform.name}<small>TestFlight</small><ArrowRightOutlined />
           </a>)}

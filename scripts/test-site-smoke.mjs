@@ -115,7 +115,7 @@ try {
       assert(links.includes('#/v2/download'));
       assert.equal(links.includes('#/v1'), path === '/');
       assert.match(await page.$eval('.release-hero-content', element => element.textContent), /全平台/);
-      assert.match(await page.$eval('.release-world-copy', element => element.textContent), /其他平台正在内测.*逐步开放/s);
+      assert.match(await page.$eval('.release-world-copy', element => element.textContent), /鸿蒙已开放 AppGallery 内测.*其他平台正在逐步开放/s);
       assert.equal(await page.$('.ant-modal'), null);
     });
   }
@@ -137,9 +137,16 @@ try {
     const betaLinks = await page.$$eval('.version-platform-downloads [data-platform]', links => links.map(link => ({
       platform: link.dataset.platform, href: link.getAttribute('href'), target: link.target, rel: link.rel, text: link.textContent, tag: link.tagName,
     })));
-    assert.equal(betaLinks.length, 5);
-    assert.deepEqual(betaLinks.map(link => link.platform), ['android', 'ios', 'windows', 'macos', 'linux']);
+    assert.equal(betaLinks.length, 6);
+    assert.deepEqual(betaLinks.map(link => link.platform), ['android', 'ios', 'windows', 'macos', 'linux', 'harmonyos']);
     for (const link of betaLinks) {
+      if (link.platform === 'harmonyos') {
+        assert.equal(link.href, 'https://appgallery.huawei.com/link/invite-test-wap?taskId=64c7f03baa86d8c6a4c6da2193709abf&invitationCode=8QNRtfNMcoi');
+        assert.equal(link.target, '_blank');
+        assert.match(link.rel, /noopener/);
+        assert.match(link.text, /鸿蒙内测/);
+        continue;
+      }
       if (['ios', 'macos'].includes(link.platform)) {
         assert.equal(link.href, testFlightUrl);
         assert.equal(link.target, '_blank');
@@ -287,6 +294,8 @@ try {
     assert.match(panelText, /Android.*Windows.*Linux/s);
     assert.match(panelText, /Join iOS beta/);
     assert.match(panelText, /Join macOS beta/);
+    assert.match(panelText, /HarmonyOS.*Private beta available/s);
+    assert.equal((await hrefs('.version-platform-downloads')).filter(href => href.includes('appgallery.huawei.com/link/invite-test-wap')).length, 1);
     assert.equal((await hrefs('.version-platform-downloads')).filter(href => href === testFlightUrl).length, 2);
   });
   await check('mobile public-beta download cards fit the viewport and keep both platform links', async () => {
@@ -658,7 +667,7 @@ try {
         await page.setViewport({ width, height: 900 });
         await open('/v2/download', '.version-platform-downloads button[data-platform="linux"]');
         const names = await page.$$eval('.version-platform-download h3', elements => elements.map(element => element.textContent));
-        assert.deepEqual(names, ['Android', 'iOS', 'Windows', 'macOS', 'Linux']);
+        assert.deepEqual(names, language === 'zh' ? ['Android', 'iOS', 'Windows', 'macOS', 'Linux', '鸿蒙'] : ['Android', 'iOS', 'Windows', 'macOS', 'Linux', 'HarmonyOS']);
         assert.doesNotMatch(await page.$eval('.version-download-panel', element => element.textContent), /1121622579|QQ|其他平台|Other platforms/);
         const entries = await page.$$eval('.version-platform-downloads [data-platform]', elements => elements.map(element => {
           const rect = element.getBoundingClientRect();
@@ -667,9 +676,14 @@ try {
         }));
         for (const entry of entries) {
           const name = names[entries.indexOf(entry)];
-          assert.equal(entry.text, language === 'zh' ? `加入 ${name} 公测` : `Join ${name} beta`);
+          if (entry.platform === 'harmonyos') {
+            assert.equal(entry.text, language === 'zh' ? '加入鸿蒙内测' : 'Join HarmonyOS beta');
+            assert.equal(entry.href, 'https://appgallery.huawei.com/link/invite-test-wap?taskId=64c7f03baa86d8c6a4c6da2193709abf&invitationCode=8QNRtfNMcoi');
+          } else assert.equal(entry.text, language === 'zh' ? `加入 ${name} 公测` : `Join ${name} beta`);
           if (['ios', 'macos'].includes(entry.platform)) {
             assert.equal(entry.href, testFlightUrl);
+          } else if (entry.platform === 'harmonyos') {
+            assert.equal(entry.href, 'https://appgallery.huawei.com/link/invite-test-wap?taskId=64c7f03baa86d8c6a4c6da2193709abf&invitationCode=8QNRtfNMcoi');
           } else {
             assert.equal(entry.tag, 'BUTTON');
             assert.equal(entry.href, null);

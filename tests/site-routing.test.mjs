@@ -13,7 +13,7 @@ async function loadTsModule(relativePath, imports = {}) {
 }
 
 const products = await loadTsModule('../src/config/products.ts');
-const { PRODUCTS, SHARED_PATHS, OPERIT_V2_TESTFLIGHT_URL, OPERIT_V2_PUBLIC_BETAS, OPERIT_V2_DOWNLOAD_PLATFORMS, OPERIT_V2_BETA_INVITE_CODE, OPERIT_V2_BETA_GROUP_URL, getProductFromPath, getExternalDownloadUrl } = products.module;
+const { PRODUCTS, SHARED_PATHS, OPERIT_V2_TESTFLIGHT_URL, OPERIT_V2_HARMONYOS_BETA_URL, OPERIT_V2_PUBLIC_BETAS, OPERIT_V2_DOWNLOAD_PLATFORMS, OPERIT_V2_BETA_INVITE_CODE, OPERIT_V2_BETA_GROUP_URL, getProductFromPath, getExternalDownloadUrl } = products.module;
 const { resolveLegacyPath, canonicalizeSiteHref } = (await loadTsModule('../src/routing/paths.ts', { '../config/products.ts': products.url })).module;
 const { getRouteMetadata } = (await loadTsModule('../src/config/routeMetadata.ts', { './products.ts': products.url })).module;
 const { buildMarkdownCandidates, isEditableMarkdownPath } = (await loadTsModule('../src/utils/markdownPaths.ts')).module;
@@ -120,17 +120,18 @@ test('iOS and macOS public-beta entries use the provided TestFlight invite witho
 test('product and download metadata identify Operit 2 as cross-platform, with platform-specific testing availability', () => {
   assert.equal(PRODUCTS.v2.status.zh, '公测中');
   assert.equal(PRODUCTS.v2.status.en, 'Public beta');
-  assert.match(PRODUCTS.v2.description.zh, /全平台.*iOS.*macOS.*其他平台内测将逐步开放/);
-  assert.match(PRODUCTS.v2.description.en, /cross-platform.*iOS.*macOS.*other platforms/);
-  assert.match(getRouteMetadata('/v2/download', 'zh').description, /全平台.*iOS.*macOS.*其他平台内测逐步开放/);
-  assert.match(getRouteMetadata('/v2/download', 'en').description, /Cross-platform.*iOS.*macOS.*other platforms/);
+  assert.match(PRODUCTS.v2.description.zh, /全平台.*iOS.*macOS.*鸿蒙内测已开放.*其他平台内测将逐步开放/);
+  assert.match(PRODUCTS.v2.description.en, /cross-platform.*iOS.*macOS.*HarmonyOS private testing now open.*Other platform tests will open gradually/);
+  assert.match(getRouteMetadata('/v2/download', 'zh').description, /全平台.*iOS.*macOS.*鸿蒙已开放 AppGallery 内测.*其他平台内测逐步开放/);
+  assert.match(getRouteMetadata('/v2/download', 'en').description, /Cross-platform.*iOS.*macOS.*HarmonyOS private testing is open on AppGallery.*other platform tests will follow/);
 });
 
-test('both-language generation-two guides include the public-beta invite and do not claim that all downloads are unavailable', () => {
+test('both-language generation-two guides include the available beta invites and do not claim that all downloads are unavailable', () => {
   for (const language of ['zh', 'en']) {
     for (const file of ['index', 'release-information']) {
       const markdown = readFileSync(new URL(`../public/v2content/${language}/${file}.md`, import.meta.url), 'utf8');
       assert(markdown.includes(OPERIT_V2_TESTFLIGHT_URL));
+      assert(markdown.includes(OPERIT_V2_HARMONYOS_BETA_URL));
       assert.match(markdown, language === 'zh' ? /全平台/ : /cross-platform/);
       assert.match(markdown, /iOS/);
       assert.match(markdown, /macOS/);
@@ -171,10 +172,11 @@ test('other-platform beta group uses the supplied QR image and invitation code',
 
 
 test('Operit 2 downloads list each platform and use the appropriate beta destination', () => {
-  assert.deepEqual(OPERIT_V2_DOWNLOAD_PLATFORMS.map(platform => platform.name), ['Android', 'iOS', 'Windows', 'macOS', 'Linux']);
+  assert.deepEqual(OPERIT_V2_DOWNLOAD_PLATFORMS.map(platform => platform.name), ['Android', 'iOS', 'Windows', 'macOS', 'Linux', 'HarmonyOS']);
   for (const platform of OPERIT_V2_DOWNLOAD_PLATFORMS) {
     const apple = ['ios', 'macos'].includes(platform.id);
-    assert.equal(platform.channel, apple ? 'testflight' : 'qq');
-    assert.equal(platform.url, apple ? OPERIT_V2_TESTFLIGHT_URL : OPERIT_V2_BETA_GROUP_URL);
+    const harmony = platform.id === 'harmonyos';
+    assert.equal(platform.channel, apple ? 'testflight' : harmony ? 'appgallery' : 'qq');
+    assert.equal(platform.url, apple ? OPERIT_V2_TESTFLIGHT_URL : harmony ? OPERIT_V2_HARMONYOS_BETA_URL : OPERIT_V2_BETA_GROUP_URL);
   }
 });

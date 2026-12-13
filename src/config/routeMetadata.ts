@@ -25,7 +25,7 @@ export function getRouteMetadata(pathname: string, language: Language): RouteMet
       description: isGuide
         ? (zh ? `${product.name} 专属教程与版本说明。请使用与你的产品代际对应的文档；插件开发文档与插件市场由两代共享。` : `Guides and version notes for ${product.name}. Use documentation for your generation; plugin developer docs and the marketplace are shared.`)
         : isDownload
-          ? (product.id === 'v2' ? (zh ? 'Operit 2 全平台下载与测试入口：iOS 和 macOS 已开放 TestFlight 公测，其他平台内测逐步开放。' : 'Cross-platform Operit 2 downloads and testing: iOS and macOS public betas on TestFlight, with private access to other platforms opening gradually.') : (zh ? `${product.name} 独立下载入口与发布信息，不与其他代际的安装包混用。` : `Dedicated ${product.name} downloads and release information, separate from other generations.`))
+          ? (product.id === 'v2' ? (zh ? 'Operit 2 全平台下载与测试入口：iOS 和 macOS 已开放 TestFlight 公测，鸿蒙已开放 AppGallery 内测，其他平台内测逐步开放。' : 'Cross-platform Operit 2 downloads and testing: iOS and macOS public betas are open on TestFlight, HarmonyOS private testing is open on AppGallery, and other platform tests will follow.') : (zh ? `${product.name} 独立下载入口与发布信息，不与其他代际的安装包混用。` : `Dedicated ${product.name} downloads and release information, separate from other generations.`))
           : product.description[language],
       locale,
     };
