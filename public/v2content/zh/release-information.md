@@ -1,17 +1,10 @@
-# Operit 2 发布前说明
+# Operit 2 发布说明
 
 ## 下载与发布
 
-Operit 2 是**全平台产品**，不只面向 iOS 和 macOS。
+Operit 2 是全平台产品，现已进入 RC 发布阶段。Android 与桌面平台可前往[二代下载页](/#/v2/download)获取 GitHub 发布的安装包；iOS 通过 [TestFlight](https://testflight.apple.com/join/hzq2xRrH) 安装，鸿蒙通过 [AppGallery](https://appgallery.huawei.com/link/invite-test-wap?taskId=64c7f03baa86d8c6a4c6da2193709abf&invitationCode=8QNRtfNMcoi) 安装。
 
-- **iOS 公测已开放**：[通过 TestFlight 加入公测](https://testflight.apple.com/join/hzq2xRrH)。
-- **macOS 公测已开放**：[通过 TestFlight 加入公测](https://testflight.apple.com/join/hzq2xRrH)。
-- **鸿蒙内测已开放**：[通过 AppGallery 加入鸿蒙内测](https://appgallery.huawei.com/link/invite-test-wap?taskId=64c7f03baa86d8c6a4c6da2193709abf&invitationCode=8QNRtfNMcoi)。
-- **其他平台正在内测**：参与入口将逐步开放，具体安排以官方公告为准。
-
-iOS 与 macOS 共用上面的 TestFlight 公测邀请链接。也可以前往[二代下载页](/#/v2/download)按平台选择入口。
-
-公测版本不代表正式发布。各平台开放范围与后续发布安排，以官方公告为准。请勿使用 Operit 1 的 APK 作为二代安装包。
+RC 是正式发布前的候选版本，各平台的安装包及发布说明以 GitHub 为准。
 
 ## 教程与数据
 

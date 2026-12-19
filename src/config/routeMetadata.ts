@@ -25,7 +25,7 @@ export function getRouteMetadata(pathname: string, language: Language): RouteMet
       description: isGuide
         ? (zh ? `${product.name} 专属教程与版本说明。请使用与你的产品代际对应的文档；插件开发文档与插件市场由两代共享。` : `Guides and version notes for ${product.name}. Use documentation for your generation; plugin developer docs and the marketplace are shared.`)
         : isDownload
-          ? (product.id === 'v2' ? (zh ? 'Operit 2 全平台下载与测试入口：iOS 和 macOS 已开放 TestFlight 公测，鸿蒙已开放 AppGallery 内测，其他平台内测逐步开放。' : 'Cross-platform Operit 2 downloads and testing: iOS and macOS public betas are open on TestFlight, HarmonyOS private testing is open on AppGallery, and other platform tests will follow.') : (zh ? `${product.name} 独立下载入口与发布信息，不与其他代际的安装包混用。` : `Dedicated ${product.name} downloads and release information, separate from other generations.`))
+          ? (product.id === 'v2' ? (zh ? 'Operit 2 RC 发布与全平台下载：Android 和桌面安装包通过 GitHub 发布，iOS 通过 TestFlight、鸿蒙通过 AppGallery 安装。' : 'Operit 2 release candidate downloads: Android and desktop packages on GitHub, iOS on TestFlight, and HarmonyOS on AppGallery.') : (zh ? `${product.name} 独立下载入口与发布信息，不与其他代际的安装包混用。` : `Dedicated ${product.name} downloads and release information, separate from other generations.`))
           : product.description[language],
       locale,
     };
@@ -42,5 +42,5 @@ export function getRouteMetadata(pathname: string, language: Language): RouteMet
   if (pathname === SHARED_PATHS.market) {
     return { title: zh ? 'Operit 插件市场 | 一代与二代共享生态' : 'Operit Plugin Market | One Shared Ecosystem', description: zh ? 'Operit 1 与 Operit 2 共用的插件市场。浏览 MCP、Skill 和脚本扩展，安装前查看应用版本要求。' : 'One plugin marketplace for Operit 1 and Operit 2. Browse MCP, Skill and script extensions, and check app-version requirements.', locale };
   }
-  return { title: zh ? 'Operit 官方网站 | 一代与二代，共享插件生态' : 'Operit Official Website | Two Generations, One Ecosystem', description: zh ? '了解 Operit 1 与全平台 Operit 2。iOS、macOS 公测已开放，其他平台内测逐步开放，两代共用插件市场。' : 'Explore Operit 1 and cross-platform Operit 2. iOS and macOS public betas are live; private access to other platforms opens gradually. One shared plugin marketplace.', locale };
+  return { title: zh ? 'Operit 官方网站 | 一代与二代，共享插件生态' : 'Operit Official Website | Two Generations, One Ecosystem', description: zh ? '了解 Operit 1 与全平台 Operit 2。二代进入 RC 发布阶段，两代共用插件市场。' : 'Explore Operit 1 and cross-platform Operit 2 in its release candidate phase. One shared plugin marketplace.', locale };
 }

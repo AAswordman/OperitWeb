@@ -6,7 +6,16 @@ import puppeteer from 'puppeteer';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const baseUrl = process.env.SITE_TEST_URL || 'http://127.0.0.1:4176/';
-const configuredV2Url = process.env.SITE_TEST_V2_DOWNLOAD_URL || '';
+const rcTag = 'v2.0.0-rc.1';
+const rcNames = [
+  'operit2-app-android-arm64-v8a-2.0.0-rc.1.apk',
+  'operit2-app-windows-x86_64-2.0.0-rc.1.msi',
+  'operit2-cli-windows-x86_64-2.0.0-rc.1.zip',
+  'operit2-app-linux-x86_64-2.0.0-rc.1.tar.gz',
+  'operit2-cli-linux-x86_64-2.0.0-rc.1.tar.gz',
+  'operit2-cli-linux-aarch64-2.0.0-rc.1.tar.gz',
+];
+const rcAssets = rcNames.map(name => ({ name, browser_download_url: `https://github.com/AAswordman/Operit2/releases/download/${rcTag}/${name}` }));
 const testFlightUrl = 'https://testflight.apple.com/join/hzq2xRrH';
 const executablePath = process.env.BROWSER_EXECUTABLE || [
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -28,7 +37,7 @@ try {
   if (!process.env.SITE_TEST_URL) {
     server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', '4176', '--strictPort'], {
       cwd: root, windowsHide: true,
-      env: { ...process.env, VITE_OPERIT_V2_DOWNLOAD_URL: configuredV2Url },
+      env: process.env,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     let serverOutput = '';
@@ -51,6 +60,8 @@ try {
     const url = request.url();
     if (url === 'https://api.github.com/repos/AAswordman/Operit/releases/latest') {
       void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ assets: [{ name: 'operit-v1-test.apk', browser_download_url: 'https://example.com/operit-v1-test.apk' }] }) });
+    } else if (url === 'https://api.github.com/repos/AAswordman/Operit2/releases?per_page=100') {
+      void request.respond({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([{ tag_name: 'v2.0.0-preview.54', draft: false, prerelease: true, assets: [] }, { tag_name: rcTag, prerelease: true, draft: false, assets: rcAssets }]) });
     } else if (url.startsWith('https://static.operit.app/market/v2/')) {
       const value = url.endsWith('manifest.json') ? { marketVersion: 2, types: [], categories: [] } : {
         marketVersion: 2, total: 1, items: [{ id: 'smoke-shared-skill', type: 'skill', title: 'Shared fixture skill', description: 'One shared catalog for both generations', latestVersion: { version: '1.0', minAppVer: '1.0' } }],
@@ -108,14 +119,14 @@ try {
     assert(links.includes('#/v2/download') && links.includes('#/v2/guide'));
   });
   for (const path of ['/', '/v2']) {
-    await check(`${path} platform links open the public TestFlight invite rather than an unavailable dialog`, async () => {
+    await check(`${path} platform links expose RC downloads and the iOS TestFlight channel`, async () => {
       await open(path, '.release-platform-list');
       const links = await hrefs('.release-platform-list');
-      assert.equal(links.filter(href => href === testFlightUrl).length, 2);
+      assert.equal(links.filter(href => href === testFlightUrl).length, 1);
       assert(links.includes('#/v2/download'));
       assert.equal(links.includes('#/v1'), path === '/');
       assert.match(await page.$eval('.release-hero-content', element => element.textContent), /全平台/);
-      assert.match(await page.$eval('.release-world-copy', element => element.textContent), /鸿蒙已开放 AppGallery 内测.*其他平台正在逐步开放/s);
+      assert.match(await page.$eval('.release-world-copy', element => element.textContent), /RC 发布.*GitHub/s);
       assert.equal(await page.$('.ant-modal'), null);
     });
   }
@@ -128,39 +139,18 @@ try {
   });
   await check('v2 downloads never request the generation-one release API', async () => {
     const before = requests.filter(url => url.includes('api.github.com/repos/AAswordman/Operit/releases')).length;
-    await open('/v2/download', '.version-download-panel');
+    await open('/v2/download', '[data-platform="android"] button');
     await page.waitForFunction(() => document.title.includes('Operit 2'));
     const text = await page.$eval('.version-download-panel', element => element.textContent);
-    assert.match(text, /全平台/);
+    assert.match(text, /RC 发布.*2\.0\.0-rc\.1/s);
     assert.match(text, /Android.*Windows.*Linux/);
-    assert.doesNotMatch(text, /公开下载暂未开放/);
-    const betaLinks = await page.$$eval('.version-platform-downloads [data-platform]', links => links.map(link => ({
-      platform: link.dataset.platform, href: link.getAttribute('href'), target: link.target, rel: link.rel, text: link.textContent, tag: link.tagName,
-    })));
-    assert.equal(betaLinks.length, 6);
-    assert.deepEqual(betaLinks.map(link => link.platform), ['android', 'ios', 'windows', 'macos', 'linux', 'harmonyos']);
-    for (const link of betaLinks) {
-      if (link.platform === 'harmonyos') {
-        assert.equal(link.href, 'https://appgallery.huawei.com/link/invite-test-wap?taskId=64c7f03baa86d8c6a4c6da2193709abf&invitationCode=8QNRtfNMcoi');
-        assert.equal(link.target, '_blank');
-        assert.match(link.rel, /noopener/);
-        assert.match(link.text, /鸿蒙内测/);
-        continue;
-      }
-      if (['ios', 'macos'].includes(link.platform)) {
-        assert.equal(link.href, testFlightUrl);
-        assert.equal(link.target, '_blank');
-        assert.match(link.rel, /noopener/);
-      } else {
-        assert.equal(link.tag, 'BUTTON');
-        assert.equal(link.href, null);
-      }
-      assert.match(link.text, /加入 .* 公测/);
-    }
-    assert.doesNotMatch(text, /1121622579|QQ|其他平台/);
-    if (configuredV2Url) {
-      assert.equal(await page.$eval('.version-additional-download', element => element.href), configuredV2Url);
-    } else assert.equal(await page.$('.version-additional-download'), null);
+    assert.doesNotMatch(text, /公测群|QQ|邀请码|preview\.54/);
+    assert.equal(await page.$$eval('[data-platform="android"] button', buttons => buttons.length), 1);
+    assert.equal(await page.$$eval('[data-platform="windows"] button', buttons => buttons.length), 2);
+    assert.equal(await page.$$eval('[data-platform="linux"] button', buttons => buttons.length), 3);
+    assert.equal(await page.$$eval('[data-platform="macos"] button', buttons => buttons.length), 0);
+    assert.equal(await page.$eval('[data-platform="ios"] a', link => link.href), testFlightUrl);
+    assert.match(await page.$eval('[data-platform="harmonyos"] a', link => link.href), /appgallery\.huawei\.com/);
     assert.equal(requests.filter(url => url.includes('api.github.com/repos/AAswordman/Operit/releases')).length, before);
     assert(!(await hrefs('.version-download-panel')).some(url => url.includes('AAswordman/Operit/releases')));
     assert.match(await page.$eval('link[rel="canonical"]', element => element.href), /#\/v2\/download$/);
@@ -170,7 +160,7 @@ try {
     ['/v1/guide/beginner-tutorial/04-model-configuration', '模型'],
     ['/v1/guide/reference/basic-config/model-config', '模型'],
     ['/v2/guide', 'Operit 2 使用教程'],
-    ['/v2/guide/release-information', '发布前说明'],
+    ['/v2/guide/release-information', '发布说明'],
     ['/developers/plugins', '插件'],
   ]) {
     await check(`loads documentation at ${path}`, async () => {
@@ -187,7 +177,7 @@ try {
     assert.equal(await page.$eval('.markdown-body h1', element => element.textContent), 'Operit 2 使用教程');
     await page.click('.docs-sidebar a[href="#/v2/guide/release-information"]');
     await page.waitForSelector('.markdown-renderer-root[data-markdown-path="v2content/zh/release-information.md"] .markdown-body');
-    assert.equal(await page.$eval('.markdown-body h1', element => element.textContent), 'Operit 2 发布前说明');
+    assert.equal(await page.$eval('.markdown-body h1', element => element.textContent), 'Operit 2 发布说明');
   });
   await check('one-generation tutorial screenshot deep links still hide site navigation', async () => {
     await open('/guide/new/beginner-tutorial/04-model-configuration?mode=screenshot', '.markdown-body-screenshot');
@@ -283,28 +273,27 @@ try {
     assert.match(await page.title(), /Operit 2 Guides/);
     assert.equal(await page.evaluate(() => new URL(location.href).searchParams.get('lang')), 'en');
   });
-  await check('English download page lists every platform with its own beta entry', async () => {
+  await check('English download page lists every platform with RC download information', async () => {
     // Close the open preferences popover before using the product navigation.
     await page.keyboard.press('Escape');
     // Change the current language via client-side navigation, not a full reload.
     await page.click('.site-header-start[href="#/v2/download"]');
     await page.waitForSelector('.version-platform-downloads');
     const panelText = await page.$eval('.version-download-panel', element => element.textContent);
-    assert.match(panelText, /cross-platform/);
+    assert.match(panelText, /release candidate/);
     assert.match(panelText, /Android.*Windows.*Linux/s);
-    assert.match(panelText, /Join iOS beta/);
-    assert.match(panelText, /Join macOS beta/);
-    assert.match(panelText, /HarmonyOS.*Private beta available/s);
+    assert.match(panelText, /Install via TestFlight/);
+    assert.match(panelText, /HarmonyOS.*Install via AppGallery/s);
     assert.equal((await hrefs('.version-platform-downloads')).filter(href => href.includes('appgallery.huawei.com/link/invite-test-wap')).length, 1);
-    assert.equal((await hrefs('.version-platform-downloads')).filter(href => href === testFlightUrl).length, 2);
+    assert.equal((await hrefs('.version-platform-downloads')).filter(href => href === testFlightUrl).length, 1);
   });
-  await check('mobile public-beta download cards fit the viewport and keep both platform links', async () => {
+  await check('mobile RC download cards fit the viewport and keep both platform links', async () => {
     await page.setViewport({ width: 390, height: 844 });
     await open('/v2/download', '.version-platform-downloads');
     const widths = await page.$$eval('.version-platform-download', cards => cards.map(card => card.getBoundingClientRect().width));
     assert(widths.every(width => width <= 390));
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    assert.equal((await hrefs('.version-platform-downloads')).filter(href => href === testFlightUrl).length, 2);
+    assert.equal((await hrefs('.version-platform-downloads')).filter(href => href === testFlightUrl).length, 1);
   });
   await check('mobile product menu stays within v2 and does not overflow', async () => {
     await page.setViewport({ width: 390, height: 844 });
@@ -663,67 +652,39 @@ try {
   for (const language of ['zh', 'en']) {
     await applyPreferences(language, 'dark');
     for (const width of [320, 390, 768, 1440]) {
-      await check(`v2 downloads list every platform in ${language} at ${width}px without exposing group details`, async () => {
+      await check(`RC platform downloads fit ${language} at ${width}px`, async () => {
         await page.setViewport({ width, height: 900 });
-        await open('/v2/download', '.version-platform-downloads button[data-platform="linux"]');
+        await open('/v2/download', '[data-platform="linux"] button');
         const names = await page.$$eval('.version-platform-download h3', elements => elements.map(element => element.textContent));
         assert.deepEqual(names, language === 'zh' ? ['Android', 'iOS', 'Windows', 'macOS', 'Linux', '鸿蒙'] : ['Android', 'iOS', 'Windows', 'macOS', 'Linux', 'HarmonyOS']);
-        assert.doesNotMatch(await page.$eval('.version-download-panel', element => element.textContent), /1121622579|QQ|其他平台|Other platforms/);
-        const entries = await page.$$eval('.version-platform-downloads [data-platform]', elements => elements.map(element => {
+        const bounds = await page.$$eval('.version-platform-download button, .version-platform-download a', elements => elements.map(element => {
           const rect = element.getBoundingClientRect();
-          return { platform: element.dataset.platform, href: element.getAttribute('href'), text: element.textContent, tag: element.tagName,
-            left: rect.left, right: rect.right };
+          return { left: rect.left, right: rect.right, text: element.textContent };
         }));
-        for (const entry of entries) {
-          const name = names[entries.indexOf(entry)];
-          if (entry.platform === 'harmonyos') {
-            assert.equal(entry.text, language === 'zh' ? '加入鸿蒙内测' : 'Join HarmonyOS beta');
-            assert.equal(entry.href, 'https://appgallery.huawei.com/link/invite-test-wap?taskId=64c7f03baa86d8c6a4c6da2193709abf&invitationCode=8QNRtfNMcoi');
-          } else assert.equal(entry.text, language === 'zh' ? `加入 ${name} 公测` : `Join ${name} beta`);
-          if (['ios', 'macos'].includes(entry.platform)) {
-            assert.equal(entry.href, testFlightUrl);
-          } else if (entry.platform === 'harmonyos') {
-            assert.equal(entry.href, 'https://appgallery.huawei.com/link/invite-test-wap?taskId=64c7f03baa86d8c6a4c6da2193709abf&invitationCode=8QNRtfNMcoi');
-          } else {
-            assert.equal(entry.tag, 'BUTTON');
-            assert.equal(entry.href, null);
-          }
-          assert(entry.left >= 0 && entry.right <= width, JSON.stringify(entry));
-        }
+        for (const entry of bounds) assert(entry.left >= 0 && entry.right <= width, JSON.stringify(entry));
         assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       });
     }
   }
-  for (const [language, theme, width, height] of [
-    ['zh', 'dark', 320, 740], ['zh', 'light', 390, 600], ['en', 'dark', 1440, 900],
-  ]) {
+  for (const [language, theme, width, height] of [['zh', 'dark', 320, 740], ['en', 'light', 1440, 900]]) {
     await applyPreferences(language, theme);
-    await check(`beta group dialog shows the invitation code and QR code in ${language}/${theme} at ${width}px`, async () => {
+    await check(`RC download opens the existing mirror choice with exact asset links in ${language}/${theme}`, async () => {
       await page.setViewport({ width, height });
-      await open('/v2/download', '.version-platform-downloads button[data-platform="linux"]');
-      const hashBefore = await hash();
+      await open('/v2/download', '[data-platform="linux"] button');
       for (const platform of ['android', 'windows', 'linux']) {
-        const name = { android: 'Android', windows: 'Windows', linux: 'Linux' }[platform];
-        await page.click(`button[data-platform="${platform}"]`);
-        await page.waitForSelector('.version-beta-modal .ant-modal-content', { visible: true });
-        await page.waitForSelector('.version-beta-modal .version-beta-qrcode img');
-        assert(await page.$eval('.version-beta-qrcode img', image => image.complete && image.naturalWidth > 0));
-        await page.waitForFunction(() => document.querySelector('.version-beta-modal')?.contains(document.activeElement));
-        assert.equal(await hash(), hashBefore);
-        assert.equal(await page.$eval('.version-beta-modal .ant-modal-title', element => element.textContent), language === 'zh' ? `加入 ${name} 公测` : `Join ${name} beta`);
-        assert.match(await page.$eval('.version-beta-number', element => element.textContent), /OPERIT/);
-        assert.equal(await page.$('.version-beta-modal a[href^="mqqapi:"]'), null);
-        assert(await page.$('.version-beta-number .ant-typography-copy'));
-        const bounds = await page.$eval('.version-beta-modal .ant-modal-content', element => {
-          const rect = element.getBoundingClientRect();
-          return { left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
-        });
-        assert(bounds.left >= 0 && bounds.right <= width && bounds.top >= 0 && bounds.bottom <= height, JSON.stringify(bounds));
-        await page.keyboard.press('Escape');
-        await page.waitForSelector('.version-beta-modal', { hidden: true });
-        await page.waitForFunction(platform => document.activeElement?.dataset.platform === platform, {}, platform);
+        await page.click(`[data-platform="${platform}"] button`);
+        const visibleModal = '.ant-modal-wrap:not([style*="display: none"]) .ant-modal-content';
+        await page.waitForSelector(visibleModal, { visible: true });
+        const manual = await page.waitForFunction(selector => [...document.querySelectorAll(`${selector} button`)].find(button => button.textContent.includes('手动选择下载源')), {}, visibleModal);
+        await manual.asElement().click();
+        const linkSelector = `${visibleModal} a[href*="/Operit2/releases/download/"]`;
+        await page.waitForSelector(linkSelector, { visible: true });
+        const url = await page.$eval(linkSelector, link => link.href);
+        assert(rcAssets.some(asset => asset.browser_download_url === url && asset.name.includes(`-${platform}-`)));
+        const close = await page.waitForFunction(selector => [...document.querySelectorAll(`${selector} button`)].find(button => button.textContent === '关闭' || button.textContent.replace(/\s/g, '') === '关闭'), {}, visibleModal);
+        await close.asElement().click();
+        await page.waitForSelector(visibleModal, { hidden: true });
       }
-      assert.notEqual(await page.evaluate(() => getComputedStyle(document.body).overflowY), 'hidden');
     });
   }
   await check('all pages render without JavaScript runtime errors', async () => assert.deepEqual(errors, []));

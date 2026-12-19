@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowDownOutlined, ArrowRightOutlined, ArrowUpOutlined, PauseOutlined, CaretRightFilled, GithubOutlined, AppleFilled, AndroidFilled, DesktopOutlined } from '@ant-design/icons';
 import Footer from '../components/Footer';
-import { PRODUCTS, SHARED_PATHS, OPERIT_V2_PUBLIC_BETAS, OPERIT_V2_HARMONYOS_BETA_URL, type Language } from '../config/products';
+import { PRODUCTS, SHARED_PATHS, OPERIT_V2_TESTFLIGHT_URL, OPERIT_V2_HARMONYOS_BETA_URL, type Language } from '../config/products';
 import OrbitScene from './OrbitScene';
 import './LaunchPage.css';
 
@@ -132,16 +132,15 @@ export default function LaunchPage({ language, productPage = false }: LaunchPage
       </section>
       <section className="release-world launch-width" aria-labelledby="platform-title">
         <div className="release-world-copy">
-          <h2 id="platform-title">{zh ? '体验 Operit 2' : 'Try Operit 2'}</h2>
-          <p>{zh ? 'iOS 与 macOS 已开放 TestFlight 公测，鸿蒙已开放 AppGallery 内测。其他平台正在逐步开放。' : 'iOS and macOS public betas are open on TestFlight. HarmonyOS private testing is now available through AppGallery.'}</p>
+          <h2 id="platform-title">{zh ? '下载 Operit 2' : 'Download Operit 2'}</h2>
+          <p>{zh ? 'Operit 2 进入 RC 发布阶段。Android 和桌面平台通过 GitHub 下载，iOS 与鸿蒙保留专属安装渠道。' : 'Operit 2 enters the release candidate phase. Download Android and desktop packages from GitHub, or use the dedicated iOS and HarmonyOS channels.'}</p>
           <a href="https://github.com/AAswordman/Operit2" target="_blank" rel="noopener noreferrer"><GithubOutlined />{zh ? '在 GitHub 查看源码' : 'View source on GitHub'}</a>
         </div>
         <div className="release-platform-list">
-          <a href={OPERIT_V2_HARMONYOS_BETA_URL} target="_blank" rel="noopener noreferrer"><DesktopOutlined />{zh ? '鸿蒙' : 'HarmonyOS'}<small>{zh ? 'AppGallery 内测' : 'AppGallery beta'}</small><ArrowRightOutlined /></a>
-          {OPERIT_V2_PUBLIC_BETAS.map(platform => <a key={platform.id} href={platform.url} target="_blank" rel="noopener noreferrer">
-            {platform.id === 'ios' ? <AppleFilled /> : <DesktopOutlined />}{platform.name}<small>TestFlight</small><ArrowRightOutlined />
-          </a>)}
-          <Link to={PRODUCTS.v2.downloadPath}><DesktopOutlined />{zh ? '其他平台' : 'Other platforms'}<small>{zh ? '查看内测' : 'Private beta'}</small><ArrowRightOutlined /></Link>
+          <a href={OPERIT_V2_HARMONYOS_BETA_URL} target="_blank" rel="noopener noreferrer"><DesktopOutlined />{zh ? '鸿蒙' : 'HarmonyOS'}<small>{zh ? 'AppGallery' : 'AppGallery'}</small><ArrowRightOutlined /></a>
+          <a href={OPERIT_V2_TESTFLIGHT_URL} target="_blank" rel="noopener noreferrer"><AppleFilled />iOS<small>TestFlight</small><ArrowRightOutlined /></a>
+          <Link to={PRODUCTS.v2.downloadPath}><AndroidFilled />Android<small>GitHub Release</small><ArrowRightOutlined /></Link>
+          <Link to={PRODUCTS.v2.downloadPath}><DesktopOutlined />{zh ? '桌面与 CLI' : 'Desktop & CLI'}<small>GitHub Release</small><ArrowRightOutlined /></Link>
           {!productPage && <Link to={PRODUCTS.v1.homePath}><AndroidFilled />Operit 1<small>Android</small><ArrowRightOutlined /></Link>}
         </div>
       </section>

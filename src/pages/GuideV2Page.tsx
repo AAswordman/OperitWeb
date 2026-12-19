@@ -13,7 +13,7 @@ export default function GuideV2Page({ language }: { language: Language }) {
         <nav aria-label={zh ? '二代教程目录' : 'Generation-two docs'}>
           <span className="docs-nav-label">{zh ? '开始使用' : 'GETTING STARTED'}</span>
           <NavLink end to={product.guidePath}>{zh ? '欢迎与版本说明' : 'Welcome & versions'}</NavLink>
-          <NavLink to={`${product.guidePath}/release-information`}>{zh ? '发布前说明' : 'Pre-release notes'}</NavLink>
+          <NavLink to={`${product.guidePath}/release-information`}>{zh ? '发布说明' : 'Release notes'}</NavLink>
         </nav>
     </>}
   ><Outlet /></DocsLayout>;

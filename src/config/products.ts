@@ -8,40 +8,58 @@ export interface GitHubReleaseSource {
   repository: string;
 }
 
-export interface PublicBetaPlatform {
-  id: 'ios' | 'macos';
-  name: string;
-  url: string;
-}
-
-// Destination for the other-platform beta download entry.
-export const OPERIT_V2_BETA_INVITE_CODE = 'OPERIT';
-export const OPERIT_V2_BETA_GROUP_URL = '/operit-v2-beta-group-1.jpg';
-
 export const OPERIT_V2_TESTFLIGHT_URL = 'https://testflight.apple.com/join/hzq2xRrH';
 export const OPERIT_V2_HARMONYOS_BETA_URL = 'https://appgallery.huawei.com/link/invite-test-wap?taskId=64c7f03baa86d8c6a4c6da2193709abf&invitationCode=8QNRtfNMcoi';
-export const OPERIT_V2_PUBLIC_BETAS: PublicBetaPlatform[] = [
-  { id: 'ios', name: 'iOS', url: OPERIT_V2_TESTFLIGHT_URL },
-  { id: 'macos', name: 'macOS', url: OPERIT_V2_TESTFLIGHT_URL },
-];
+export type GitHubPlatform = 'android' | 'windows' | 'macos' | 'linux';
+export type DownloadPlatform =
+  | { id: GitHubPlatform; name: string; channel: 'github' }
+  | { id: 'ios' | 'harmonyos'; name: string; channel: 'testflight' | 'appgallery'; url: string };
 
-
-export interface DownloadPlatform {
-  id: 'android' | 'ios' | 'windows' | 'macos' | 'linux' | 'harmonyos';
-  name: string;
-  url: string;
-  channel: 'testflight' | 'qq' | 'appgallery';
-}
-
-// Download-page entries only; the overview's Apple beta links stay unchanged.
 export const OPERIT_V2_DOWNLOAD_PLATFORMS: DownloadPlatform[] = [
-  { id: 'android', name: 'Android', url: OPERIT_V2_BETA_GROUP_URL, channel: 'qq' },
-  { ...OPERIT_V2_PUBLIC_BETAS[0], channel: 'testflight' },
-  { id: 'windows', name: 'Windows', url: OPERIT_V2_BETA_GROUP_URL, channel: 'qq' },
-  { ...OPERIT_V2_PUBLIC_BETAS[1], channel: 'testflight' },
-  { id: 'linux', name: 'Linux', url: OPERIT_V2_BETA_GROUP_URL, channel: 'qq' },
+  { id: 'android', name: 'Android', channel: 'github' },
+  { id: 'ios', name: 'iOS', url: OPERIT_V2_TESTFLIGHT_URL, channel: 'testflight' },
+  { id: 'windows', name: 'Windows', channel: 'github' },
+  { id: 'macos', name: 'macOS', channel: 'github' },
+  { id: 'linux', name: 'Linux', channel: 'github' },
   { id: 'harmonyos', name: 'HarmonyOS', url: OPERIT_V2_HARMONYOS_BETA_URL, channel: 'appgallery' },
 ];
+
+export interface ReleaseAsset { name: string; browser_download_url: string; }
+export interface GitHubRelease {
+  tag_name: string;
+  draft: boolean;
+  prerelease: boolean;
+  assets: ReleaseAsset[];
+}
+
+// The latest endpoint excludes RCs, so select the highest stable or RC version from releases.
+export function selectOperit2Release(releases: GitHubRelease[]): GitHubRelease | undefined {
+  const candidates = releases.flatMap(release => {
+    const match = /^v(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?$/.exec(release.tag_name);
+    if (!match || release.draft || release.prerelease !== Boolean(match[4])) return [];
+    return [{ release, version: [Number(match[1]), Number(match[2]), Number(match[3]), match[4] ? Number(match[4]) : Infinity] }];
+  });
+  candidates.sort((a, b) => {
+    const difference = a.version.findIndex((part, index) => part !== b.version[index]);
+    return difference === -1 ? 0 : b.version[difference] - a.version[difference];
+  });
+  return candidates[0]?.release;
+}
+
+export function getOperit2PlatformAssets(release: GitHubRelease, platform: GitHubPlatform) {
+  const version = release.tag_name.slice(1);
+  const assets = release.assets.flatMap(asset => {
+    const match = /^(app|cli)-(android|windows|macos|linux)-(.+)$/.exec(asset.name.slice('operit2-'.length));
+    if (!asset.name.startsWith('operit2-') || !match || match[2] !== platform) return [];
+    const ext = ['tar.gz', 'apk', 'msi', 'dmg', 'pkg', 'zip'].find(extension => asset.name.endsWith(`-${version}.${extension}`));
+    if (!ext) return [];
+    const variant = match[3].slice(0, -(`-${version}.${ext}`.length));
+    const kind = match[1] === 'cli' ? 'CLI' : 'App';
+    const arch = variant.replace('arm64-v8a', 'ARM64').replace('armeabi-v7a', 'ARMv7').replace('aarch64', 'ARM64').replace('x86_64', 'x64').replace('universal', 'Universal');
+    return [{ ...asset, kind, label: `${kind} · ${arch} (.${ext})` }];
+  });
+  return assets.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
+}
 
 export interface ProductDefinition {
   id: ProductGeneration;
@@ -53,7 +71,7 @@ export interface ProductDefinition {
   markdownRoot: string;
   status: LocalizedText;
   description: LocalizedText;
-  download: GitHubReleaseSource | { kind: 'external'; urlEnvironmentKey: string; publicBetas: PublicBetaPlatform[] };
+  download: GitHubReleaseSource;
 }
 
 // Product generations are independent of the shared Market v2 API/schema version.
@@ -70,9 +88,9 @@ export const PRODUCTS: Record<ProductGeneration, ProductDefinition> = {
     id: 'v2', name: 'Operit 2', number: 2,
     homePath: '/v2', downloadPath: '/v2/download', guidePath: '/v2/guide',
     markdownRoot: 'v2content',
-    status: { zh: '公测中', en: 'Public beta' },
-    description: { zh: '全平台的下一代 Operit。iOS 与 macOS 公测、鸿蒙内测已开放，其他平台内测将逐步开放；插件市场与一代共享。', en: 'The next-generation, cross-platform Operit. Public betas are available on iOS and macOS, with HarmonyOS private testing now open. Other platform tests will open gradually; one shared plugin market.' },
-    download: { kind: 'external', urlEnvironmentKey: 'VITE_OPERIT_V2_DOWNLOAD_URL', publicBetas: OPERIT_V2_PUBLIC_BETAS },
+    status: { zh: 'RC 发布', en: 'Release candidate' },
+    description: { zh: '全平台的下一代 Operit，现已进入 RC 发布阶段。桌面与 Android 安装包通过 GitHub 发布，iOS 和鸿蒙保留各自的安装渠道；两代共享插件市场。', en: 'The next-generation, cross-platform Operit is in its release candidate phase. Desktop and Android builds are published on GitHub, with dedicated iOS and HarmonyOS channels and a shared plugin market.' },
+    download: { kind: 'github-release', repository: 'AAswordman/Operit2' },
   },
 };
 
@@ -86,14 +104,4 @@ export function getProductFromPath(pathname: string): ProductDefinition | undefi
   return Object.values(PRODUCTS).find(product => (
     pathname === product.homePath || pathname.startsWith(`${product.homePath}/`)
   ));
-}
-
-export function getExternalDownloadUrl(value: unknown): string | undefined {
-  if (typeof value !== 'string' || !value.trim()) return undefined;
-  try {
-    const url = new URL(value.trim());
-    return url.protocol === 'https:' && !url.username && !url.password ? url.href : undefined;
-  } catch {
-    return undefined;
-  }
 }

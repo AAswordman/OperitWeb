@@ -9,6 +9,7 @@ import type { GitHubReleaseSource } from '../config/products';
 
 interface DownloadLatestButtonProps {
   releaseSource: GitHubReleaseSource;
+  resolvedAssetUrl?: string;
   downloadText: string;
   language: 'zh' | 'en';
   block?: boolean;
@@ -190,6 +191,7 @@ const measureMirrorDownloadSpeed = async (targetUrl: string, signal: AbortSignal
 
 const DownloadLatestButton: React.FC<DownloadLatestButtonProps> = ({
   releaseSource,
+  resolvedAssetUrl,
   downloadText,
   language,
   block = false,
@@ -201,8 +203,8 @@ const DownloadLatestButton: React.FC<DownloadLatestButtonProps> = ({
   withMotion = true
 }) => {
   const releasePageUrl = `https://github.com/${releaseSource.repository}/releases`;
-  const [downloadUrl, setDownloadUrl] = useState<string>(releasePageUrl);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [downloadUrl, setDownloadUrl] = useState<string>(resolvedAssetUrl ?? releasePageUrl);
+  const [isLoading, setIsLoading] = useState<boolean>(!resolvedAssetUrl);
   const [isModalVisible, setIsModalVisible] = useState<boolean>(false);
   const [isTestingMirrors, setIsTestingMirrors] = useState<boolean>(false);
   const [progressPercent, setProgressPercent] = useState<number>(0);
@@ -223,6 +225,11 @@ const DownloadLatestButton: React.FC<DownloadLatestButtonProps> = ({
   };
 
   useEffect(() => {
+    if (resolvedAssetUrl) {
+      setDownloadUrl(resolvedAssetUrl);
+      setIsLoading(false);
+      return () => probeAbortControllerRef.current?.abort();
+    }
     const releaseController = new AbortController();
     setDownloadUrl(releasePageUrl);
     const fetchLatestRelease = async () => {
@@ -253,7 +260,7 @@ const DownloadLatestButton: React.FC<DownloadLatestButtonProps> = ({
       releaseController.abort();
       probeAbortControllerRef.current?.abort();
     };
-  }, [releasePageUrl, releaseSource.repository]);
+  }, [releasePageUrl, releaseSource.repository, resolvedAssetUrl]);
 
   const handleCancel = () => {
     probeAbortControllerRef.current?.abort();
@@ -512,12 +519,12 @@ const DownloadLatestButton: React.FC<DownloadLatestButtonProps> = ({
     }))
   ];
 
-  const guideUrl =
-    typeof window === 'undefined' ? `#${PRODUCTS.v1.guidePath}` : `${window.location.origin}${window.location.pathname}#${PRODUCTS.v1.guidePath}`;
-  const quickStartUrl =
-    typeof window === 'undefined'
-      ? `#${PRODUCTS.v1.guidePath}/beginner-tutorial/01-quick-start`
-      : `${window.location.origin}${window.location.pathname}#${PRODUCTS.v1.guidePath}/beginner-tutorial/01-quick-start`;
+  const isV2 = releaseSource.repository === PRODUCTS.v2.download.repository;
+  const guidePath = isV2 ? PRODUCTS.v2.guidePath : PRODUCTS.v1.guidePath;
+  const quickStartPath = isV2 ? `${guidePath}/release-information` : `${guidePath}/beginner-tutorial/01-quick-start`;
+  const siteRoot = typeof window === 'undefined' ? '' : `${window.location.origin}${window.location.pathname}`;
+  const guideUrl = `${siteRoot}#${guidePath}`;
+  const quickStartUrl = `${siteRoot}#${quickStartPath}`;
 
   const modalTitle = (() => {
     switch (currentStage) {

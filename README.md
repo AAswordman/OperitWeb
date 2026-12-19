@@ -73,27 +73,13 @@ pnpm dev
 
 一代从 `AAswordman/Operit` 的 GitHub Release 获取 APK，保留现有下载线路选择。
 
-Operit 2 是**全平台产品**。iOS 与 macOS 公测已开放，共用 TestFlight 邀请：
-
-```text
-https://testflight.apple.com/join/hzq2xRrH
-```
-
-公测地址集中定义在 `src/config/products.ts`，首页、二代介绍页和二代下载页直接读取，无需额外环境变量即可使用。其他平台正在内测，参与入口将逐步开放；不会将一代 APK 作为二代安装包。
-
-如果后续需要提供额外的二代官方发布入口，可选配置 `.env.local` 或部署构建环境：
-
-```dotenv
-VITE_OPERIT_V2_DOWNLOAD_URL=https://你的官方二代发布地址
-```
-
-该配置增加“其他官方二代发布入口”，**不会替换或隐藏已开放的 iOS / macOS TestFlight 入口**。现有 GitHub Actions 部署工作流保持不变，公测链接无需环境变量。只接受 HTTPS 地址；变量会进入前端构建，不能放入密钥，更改后需要重新构建。也可参考 `.env.example`。
+Operit 2 进入 RC 发布阶段。它从 `AAswordman/Operit2` 的 GitHub Release 获取候选版和正式版，并按平台、架构及 App / CLI 类型展示可用安装包，沿用下载线路选择。iOS 与鸿蒙分别使用 TestFlight 和 AppGallery，无需配置额外环境变量。
 
 ### 多语言文档来源
 
 - `public/newcontent/{zh,en}/`：**一代**教程式文档（原“新文档”是文档重写，不是二代）
 - `public/content/{zh,en}/`：一代完整参考手册
-- `public/v2content/{zh,en}/`：二代专属文档，目前只有欢迎与发布前说明，正式教程随版本补充
+- `public/v2content/{zh,en}/`：二代专属文档，目前只有欢迎与发布说明，正式教程随版本补充
 - `public/plugin-tutorial/{zh,en}/`：两代共享插件开发资料
 
 英文文档不存在时只回退到**同一文档根目录**的中文版本，不跨代际回退。各文档目录继续支持原来的编辑/投稿流程；本次同步扩展了 `workers/operit-api/src/workerShared.js` 的安全路径白名单，**需要一并部署 operit-api Worker**，否则线上旧 Worker 仍只接受 `content/` 下的投稿。
@@ -123,7 +109,7 @@ VITE_OPERIT_V2_DOWNLOAD_URL=https://你的官方二代发布地址
 
 运行 `pnpm test:site` 验证路由映射、代际隔离、下载配置、文档来源和页面元信息。
 
-`pnpm test:site:smoke` 使用 Puppeteer 自动启动本地 Vite，检查页面、旧链接跳转、文档隔离、共享市场、移动导航、英文与浅色主题。GitHub Release 和市场请求使用固定测试数据，不触发真实下载、登录或投稿。需要本机 Chromium（Windows 自动检测 Edge/Chrome，也可通过 `BROWSER_EXECUTABLE` 指定）。可用 `SITE_TEST_URL` 测试已有开发/预览服务器，用 `SITE_TEST_V2_DOWNLOAD_URL` 验证二代下载地址配置后的显示。
+`pnpm test:site:smoke` 使用 Puppeteer 自动启动本地 Vite，检查页面、旧链接跳转、文档隔离、共享市场、移动导航、英文与浅色主题。GitHub Release 和市场请求使用固定测试数据，不触发真实下载、登录或投稿。需要本机 Chromium（Windows 自动检测 Edge/Chrome，也可通过 `BROWSER_EXECUTABLE` 指定）。可用 `SITE_TEST_URL` 测试已有开发/预览服务器。
 
 ### 图片路径
 

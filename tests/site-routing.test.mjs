@@ -13,7 +13,7 @@ async function loadTsModule(relativePath, imports = {}) {
 }
 
 const products = await loadTsModule('../src/config/products.ts');
-const { PRODUCTS, SHARED_PATHS, OPERIT_V2_TESTFLIGHT_URL, OPERIT_V2_HARMONYOS_BETA_URL, OPERIT_V2_PUBLIC_BETAS, OPERIT_V2_DOWNLOAD_PLATFORMS, OPERIT_V2_BETA_INVITE_CODE, OPERIT_V2_BETA_GROUP_URL, getProductFromPath, getExternalDownloadUrl } = products.module;
+const { PRODUCTS, SHARED_PATHS, OPERIT_V2_TESTFLIGHT_URL, OPERIT_V2_HARMONYOS_BETA_URL, OPERIT_V2_DOWNLOAD_PLATFORMS, getProductFromPath, selectOperit2Release, getOperit2PlatformAssets } = products.module;
 const { resolveLegacyPath, canonicalizeSiteHref } = (await loadTsModule('../src/routing/paths.ts', { '../config/products.ts': products.url })).module;
 const { getRouteMetadata } = (await loadTsModule('../src/config/routeMetadata.ts', { './products.ts': products.url })).module;
 const { buildMarkdownCandidates, isEditableMarkdownPath } = (await loadTsModule('../src/utils/markdownPaths.ts')).module;
@@ -48,15 +48,32 @@ test('product detection uses path boundaries', () => {
 
 test('downloads are separate; the v2 configuration cannot inherit v1 APKs', () => {
   assert.equal(PRODUCTS.v1.download.kind, 'github-release');
-  assert.equal(PRODUCTS.v2.download.kind, 'external');
+  assert.equal(PRODUCTS.v2.download.kind, 'github-release');
+  assert.equal(PRODUCTS.v2.download.repository, 'AAswordman/Operit2');
+  assert.notEqual(PRODUCTS.v1.download.repository, PRODUCTS.v2.download.repository);
   assert.notEqual(PRODUCTS.v1.downloadPath, PRODUCTS.v2.downloadPath);
   assert.notEqual(PRODUCTS.v1.markdownRoot, PRODUCTS.v2.markdownRoot);
   assert.equal(SHARED_PATHS.market, '/market');
 });
 
-test('second generation accepts only configured HTTPS downloads', () => {
-  assert.equal(getExternalDownloadUrl('  https://example.com/operit2  '), 'https://example.com/operit2');
-  for (const value of [undefined, '', 'not a URL', '/v1', 'javascript:alert(1)', 'http://example.com', 'https://user:password@example.com']) assert.equal(getExternalDownloadUrl(value), undefined);
+test('RC downloads choose the newest candidate or stable release and only matching platform assets', () => {
+  const makeRelease = (tag_name, prerelease, names = [], draft = false) => ({ tag_name, prerelease, draft, assets: names.map(name => ({ name, browser_download_url: `https://github.com/AAswordman/Operit2/releases/download/${tag_name}/${name}` })) });
+  const rc = makeRelease('v2.0.0-rc.1', true, [
+    'operit2-app-android-arm64-v8a-2.0.0-rc.1.apk', 'operit2-cli-linux-aarch64-2.0.0-rc.1.tar.gz',
+    'operit2-app-linux-x86_64-2.0.0-rc.1.tar.gz', 'operit2-cli-linux-x86_64-2.0.0-rc.1.tar.gz',
+    'operit2-app-windows-x86_64-2.0.0-rc.1.msi', 'operit2-cli-windows-x86_64-2.0.0-rc.1.zip',
+    'operit2-app-android-arm64-v8a-2.0.0-preview.54.apk', 'operit2-app-android-arm64-v8a-2.0.0-rc.1.apk.update.json', 'operit-v1.apk',
+  ]);
+  const preview = makeRelease('v2.0.0-preview.54', true);
+  const draft = makeRelease('v2.0.0-rc.2', true, [], true);
+  assert.equal(selectOperit2Release([preview, rc, draft]), rc);
+  assert.equal(getOperit2PlatformAssets(rc, 'android').length, 1);
+  assert.equal(getOperit2PlatformAssets(rc, 'windows').length, 2);
+  assert.equal(getOperit2PlatformAssets(rc, 'linux').length, 3);
+  assert.deepEqual(getOperit2PlatformAssets(rc, 'macos'), []);
+  const stable = makeRelease('v2.0.0', false);
+  assert.equal(selectOperit2Release([stable, rc]), stable);
+  assert.equal(selectOperit2Release([preview, draft]), undefined);
 });
 
 test('Markdown route links keep query strings, anchors and encoded paths', () => {
@@ -107,39 +124,19 @@ test('both frontend and Worker reject paths outside the approved documentation r
 });
 
 
-test('iOS and macOS public-beta entries use the provided TestFlight invite without environment configuration', () => {
-  assert.equal(OPERIT_V2_TESTFLIGHT_URL, 'https://testflight.apple.com/join/hzq2xRrH');
-  assert.deepEqual(OPERIT_V2_PUBLIC_BETAS.map(platform => platform.id), ['ios', 'macos']);
-  assert.equal(PRODUCTS.v2.download.publicBetas, OPERIT_V2_PUBLIC_BETAS);
-  for (const platform of OPERIT_V2_PUBLIC_BETAS) {
-    assert.equal(platform.url, OPERIT_V2_TESTFLIGHT_URL);
-    assert.equal(getExternalDownloadUrl(platform.url), OPERIT_V2_TESTFLIGHT_URL);
-  }
-});
-
-test('product and download metadata identify Operit 2 as cross-platform, with platform-specific testing availability', () => {
-  assert.equal(PRODUCTS.v2.status.zh, '公测中');
-  assert.equal(PRODUCTS.v2.status.en, 'Public beta');
-  assert.match(PRODUCTS.v2.description.zh, /全平台.*iOS.*macOS.*鸿蒙内测已开放.*其他平台内测将逐步开放/);
-  assert.match(PRODUCTS.v2.description.en, /cross-platform.*iOS.*macOS.*HarmonyOS private testing now open.*Other platform tests will open gradually/);
-  assert.match(getRouteMetadata('/v2/download', 'zh').description, /全平台.*iOS.*macOS.*鸿蒙已开放 AppGallery 内测.*其他平台内测逐步开放/);
-  assert.match(getRouteMetadata('/v2/download', 'en').description, /Cross-platform.*iOS.*macOS.*HarmonyOS private testing is open on AppGallery.*other platform tests will follow/);
-});
-
-test('both-language generation-two guides include the available beta invites and do not claim that all downloads are unavailable', () => {
+test('product metadata and guides describe the RC release and dedicated iOS and HarmonyOS channels', () => {
+  assert.equal(PRODUCTS.v2.status.zh, 'RC 发布');
+  assert.equal(PRODUCTS.v2.status.en, 'Release candidate');
   for (const language of ['zh', 'en']) {
+    assert.match(getRouteMetadata('/v2/download', language).description, /GitHub.*TestFlight.*AppGallery/);
     for (const file of ['index', 'release-information']) {
       const markdown = readFileSync(new URL(`../public/v2content/${language}/${file}.md`, import.meta.url), 'utf8');
       assert(markdown.includes(OPERIT_V2_TESTFLIGHT_URL));
       assert(markdown.includes(OPERIT_V2_HARMONYOS_BETA_URL));
-      assert.match(markdown, language === 'zh' ? /全平台/ : /cross-platform/);
-      assert.match(markdown, /iOS/);
-      assert.match(markdown, /macOS/);
-      assert.doesNotMatch(markdown, /公开下载尚未开放|public downloads are available,|is in private beta/);
+      assert.match(markdown, /GitHub/);
     }
   }
 });
-
 
 test('navigation switches generation without changing the current section', () => {
   for (const [path, expected] of [
@@ -165,18 +162,10 @@ test('navigation keeps shared routes and documentation boundaries explicit', () 
 });
 
 
-test('other-platform beta group uses the supplied QR image and invitation code', () => {
-  assert.equal(OPERIT_V2_BETA_INVITE_CODE, 'OPERIT');
-  assert.equal(OPERIT_V2_BETA_GROUP_URL, '/operit-v2-beta-group-1.jpg');
-});
-
-
-test('Operit 2 downloads list each platform and use the appropriate beta destination', () => {
+test('Operit 2 downloads list each platform and preserve only the iOS and HarmonyOS external channels', () => {
   assert.deepEqual(OPERIT_V2_DOWNLOAD_PLATFORMS.map(platform => platform.name), ['Android', 'iOS', 'Windows', 'macOS', 'Linux', 'HarmonyOS']);
   for (const platform of OPERIT_V2_DOWNLOAD_PLATFORMS) {
-    const apple = ['ios', 'macos'].includes(platform.id);
-    const harmony = platform.id === 'harmonyos';
-    assert.equal(platform.channel, apple ? 'testflight' : harmony ? 'appgallery' : 'qq');
-    assert.equal(platform.url, apple ? OPERIT_V2_TESTFLIGHT_URL : harmony ? OPERIT_V2_HARMONYOS_BETA_URL : OPERIT_V2_BETA_GROUP_URL);
+    assert.equal(platform.channel, platform.id === 'ios' ? 'testflight' : platform.id === 'harmonyos' ? 'appgallery' : 'github');
+    assert.equal(platform.url, platform.id === 'ios' ? OPERIT_V2_TESTFLIGHT_URL : platform.id === 'harmonyos' ? OPERIT_V2_HARMONYOS_BETA_URL : undefined);
   }
 });
