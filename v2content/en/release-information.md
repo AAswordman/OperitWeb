@@ -1,17 +1,10 @@
-# Operit 2 Pre-release Notes
+# Operit 2 Release Notes
 
 ## Downloads and releases
 
-Operit 2 is a **cross-platform product**, not limited to iOS and macOS.
+Operit 2 is a cross-platform product in its release candidate phase. Download GitHub packages for Android and desktop platforms from the [Operit 2 downloads page](/#/v2/download). Install iOS through [TestFlight](https://testflight.apple.com/join/hzq2xRrH) and HarmonyOS through [AppGallery](https://appgallery.huawei.com/link/invite-test-wap?taskId=64c7f03baa86d8c6a4c6da2193709abf&invitationCode=8QNRtfNMcoi).
 
-- **iOS public beta is available**: [join through TestFlight](https://testflight.apple.com/join/hzq2xRrH).
-- **macOS public beta is available**: [join through TestFlight](https://testflight.apple.com/join/hzq2xRrH).
-- **HarmonyOS private testing is open**: [join through AppGallery](https://appgallery.huawei.com/link/invite-test-wap?taskId=64c7f03baa86d8c6a4c6da2193709abf&invitationCode=8QNRtfNMcoi).
-- **Other platforms are in private testing**: access will open gradually. Follow official announcements for details.
-
-iOS and macOS share the TestFlight invitation link above. You can also select a platform on the [Operit 2 download page](/#/v2/download).
-
-Public beta is not a general release. Platform availability and further release plans follow official announcements. Operit 1 APKs are not Operit 2 installers.
+An RC is a release candidate. Available platform packages and release notes are listed on GitHub.
 
 ## Guides and data
 
