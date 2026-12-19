@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { AppleOutlined, DesktopOutlined, AndroidOutlined, ArrowRightOutlined, BookOutlined, DownloadOutlined, GithubOutlined, WindowsOutlined } from '@ant-design/icons';
 import DownloadLatestButton from '../components/DownloadLatestButton';
 import Footer from '../components/Footer';
-import { PRODUCTS, SHARED_PATHS, OPERIT_V2_DOWNLOAD_PLATFORMS, selectOperit2Release, getOperit2PlatformAssets } from '../config/products';
+import { PRODUCTS, SHARED_PATHS, OPERIT_V2_DOWNLOAD_PLATFORMS, selectOperit2Release, getOperit2PlatformAssets, getPlannedOperit2PlatformAssets, OPERIT_V2_PLANNED_TAG } from '../config/products';
 import type { GitHubRelease, Language, ProductGeneration } from '../config/products';
 import './VersionPages.css';
 
@@ -42,21 +42,21 @@ export default function ProductDownloadPage({ generation, language }: { generati
           <div className="version-download-actions"><DownloadLatestButton releaseSource={source} downloadText={zh ? '下载 Operit 1 APK' : 'Download Operit 1 APK'} language={language} withMotion={false} /><a href={`https://github.com/${source.repository}/releases`} target="_blank" rel="noopener noreferrer"><GithubOutlined />{zh ? '历史版本与发布说明' : 'Release history'}</a></div>
         </> : <>
           <div className="version-download-release">
-            <p>{zh ? 'Operit 2 RC 发布' : 'Operit 2 release candidate'}{release && ` · ${release.tag_name.slice(1)}`}</p>
+            <p>{zh ? 'Operit 2 RC 发布' : 'Operit 2 release candidate'}{` · ${(release?.tag_name ?? OPERIT_V2_PLANNED_TAG).slice(1)}`}</p>
             <a href={releasePage} target="_blank" rel="noopener noreferrer"><GithubOutlined />{zh ? '历史版本与发布说明' : 'Release history'}</a>
           </div>
           <div className="version-platform-downloads">
             {OPERIT_V2_DOWNLOAD_PLATFORMS.map(platform => {
-              const assets = platform.channel === 'github' && release ? getOperit2PlatformAssets(release, platform.id) : [];
+              const publishedAssets = platform.channel === 'github' && release ? getOperit2PlatformAssets(release, platform.id) : [];
+              const assets = platform.channel === 'github' && !publishedAssets.length ? getPlannedOperit2PlatformAssets(platform.id, release?.tag_name) : publishedAssets;
               return <article className="version-platform-download" key={platform.id} data-platform={platform.id}>
                 <div className="version-platform-heading">
                   <span className="version-platform-download-icon">{platform.id === 'android' ? <AndroidOutlined /> : platform.id === 'ios' || platform.id === 'macos' ? <AppleOutlined /> : platform.id === 'windows' ? <WindowsOutlined /> : <DesktopOutlined />}</span>
-                  <div><h3>{platform.id === 'harmonyos' ? (zh ? '鸿蒙' : 'HarmonyOS') : platform.name}</h3><span className="version-platform-caption">{platform.channel === 'github' ? (release?.tag_name.slice(1) ?? 'Operit 2 RC') : platform.channel === 'testflight' ? 'TestFlight' : 'AppGallery'}</span></div>
+                  <div><h3>{platform.id === 'harmonyos' ? (zh ? '鸿蒙' : 'HarmonyOS') : platform.name}</h3><span className="version-platform-caption">{platform.channel === 'github' ? (release?.tag_name ?? OPERIT_V2_PLANNED_TAG).slice(1) : platform.channel === 'testflight' ? 'TestFlight' : 'AppGallery'}</span></div>
                 </div>
                 {platform.channel === 'github' ? <div className="version-platform-assets">
                   {assets.map(asset => <DownloadLatestButton key={asset.name} releaseSource={source} resolvedAssetUrl={asset.browser_download_url} downloadText={`${zh ? '下载' : 'Download'} ${asset.label}`} language={language} withMotion={false} buttonSize="middle" block />)}
-                  {!assets.length && <span className="version-platform-caption" role="status">{releaseLoading ? (zh ? '正在获取发布信息…' : 'Loading releases…') : releaseError ? (zh ? '暂时无法获取发布信息' : 'Release information unavailable') : (zh ? '当前版本暂无此平台安装包' : 'No package for this platform in the current release')}</span>}
-                  {!assets.length && !releaseLoading && <a href={releasePage} target="_blank" rel="noopener noreferrer">{zh ? '查看 GitHub 发布' : 'View GitHub releases'}<ArrowRightOutlined /></a>}
+                  {!publishedAssets.length && <span className="version-platform-caption" role="status">{releaseLoading ? (zh ? '正在获取发布信息…' : 'Loading releases…') : releaseError ? (zh ? '发布信息暂时无法确认' : 'Release information could not be confirmed') : (zh ? '安装包发布后即可下载' : 'Available when the package is published')}</span>}
                 </div> : <a className="version-primary-link" href={platform.url} target="_blank" rel="noopener noreferrer"><DownloadOutlined />{platform.channel === 'appgallery' ? (zh ? '通过 AppGallery 安装' : 'Install via AppGallery') : (zh ? '通过 TestFlight 安装' : 'Install via TestFlight')}<ArrowRightOutlined /></a>}
               </article>;
             })}

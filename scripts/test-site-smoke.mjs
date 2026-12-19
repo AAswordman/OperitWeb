@@ -16,6 +16,7 @@ const rcNames = [
   'operit2-cli-linux-aarch64-2.0.0-rc.1.tar.gz',
 ];
 const rcAssets = rcNames.map(name => ({ name, browser_download_url: `https://github.com/AAswordman/Operit2/releases/download/${rcTag}/${name}` }));
+let rcAvailable = true;
 const testFlightUrl = 'https://testflight.apple.com/join/hzq2xRrH';
 const executablePath = process.env.BROWSER_EXECUTABLE || [
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -61,7 +62,7 @@ try {
     if (url === 'https://api.github.com/repos/AAswordman/Operit/releases/latest') {
       void request.respond({ status: 200, contentType: 'application/json', body: JSON.stringify({ assets: [{ name: 'operit-v1-test.apk', browser_download_url: 'https://example.com/operit-v1-test.apk' }] }) });
     } else if (url === 'https://api.github.com/repos/AAswordman/Operit2/releases?per_page=100') {
-      void request.respond({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([{ tag_name: 'v2.0.0-preview.54', draft: false, prerelease: true, assets: [] }, { tag_name: rcTag, prerelease: true, draft: false, assets: rcAssets }]) });
+      void request.respond({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([{ tag_name: 'v2.0.0-preview.54', draft: false, prerelease: true, assets: [] }, ...(rcAvailable ? [{ tag_name: rcTag, prerelease: true, draft: false, assets: rcAssets }] : [])]) });
     } else if (url.startsWith('https://static.operit.app/market/v2/')) {
       const value = url.endsWith('manifest.json') ? { marketVersion: 2, types: [], categories: [] } : {
         marketVersion: 2, total: 1, items: [{ id: 'smoke-shared-skill', type: 'skill', title: 'Shared fixture skill', description: 'One shared catalog for both generations', latestVersion: { version: '1.0', minAppVer: '1.0' } }],
@@ -148,12 +149,26 @@ try {
     assert.equal(await page.$$eval('[data-platform="android"] button', buttons => buttons.length), 1);
     assert.equal(await page.$$eval('[data-platform="windows"] button', buttons => buttons.length), 2);
     assert.equal(await page.$$eval('[data-platform="linux"] button', buttons => buttons.length), 3);
-    assert.equal(await page.$$eval('[data-platform="macos"] button', buttons => buttons.length), 0);
+    assert.equal(await page.$$eval('[data-platform="macos"] button', buttons => buttons.length), 1);
     assert.equal(await page.$eval('[data-platform="ios"] a', link => link.href), testFlightUrl);
     assert.match(await page.$eval('[data-platform="harmonyos"] a', link => link.href), /appgallery\.huawei\.com/);
     assert.equal(requests.filter(url => url.includes('api.github.com/repos/AAswordman/Operit/releases')).length, before);
     assert(!(await hrefs('.version-download-panel')).some(url => url.includes('AAswordman/Operit/releases')));
     assert.match(await page.$eval('link[rel="canonical"]', element => element.href), /#\/v2\/download$/);
+  });
+  await check('RC download controls and exact package links exist before release publication', async () => {
+    rcAvailable = false;
+    try {
+      await open('/v2/download', '[data-platform="android"] button');
+      await page.waitForFunction(() => document.querySelector('[data-platform="android"] [role="status"]')?.textContent.includes('安装包发布后'));
+      for (const platform of ['android', 'windows', 'linux', 'macos']) assert(await page.$(`[data-platform="${platform}"] button`));
+      await page.click('[data-platform="android"] button');
+      await page.waitForSelector('.ant-modal-content', { visible: true });
+      const manual = await page.waitForFunction(() => [...document.querySelectorAll('.ant-modal-content button')].find(button => button.textContent.includes('手动选择下载源')));
+      await manual.asElement().click();
+      await page.waitForSelector('.ant-modal-content a[href*="/Operit2/releases/download/"]');
+      assert.equal(await page.$eval('.ant-modal-content a[href*="/Operit2/releases/download/"]', link => link.href), rcAssets[0].browser_download_url);
+    } finally { rcAvailable = true; }
   });
   for (const [path, heading] of [
     ['/v1/guide', 'Operit 1 使用教程'],

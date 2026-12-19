@@ -13,7 +13,7 @@ async function loadTsModule(relativePath, imports = {}) {
 }
 
 const products = await loadTsModule('../src/config/products.ts');
-const { PRODUCTS, SHARED_PATHS, OPERIT_V2_TESTFLIGHT_URL, OPERIT_V2_HARMONYOS_BETA_URL, OPERIT_V2_DOWNLOAD_PLATFORMS, getProductFromPath, selectOperit2Release, getOperit2PlatformAssets } = products.module;
+const { PRODUCTS, SHARED_PATHS, OPERIT_V2_TESTFLIGHT_URL, OPERIT_V2_HARMONYOS_BETA_URL, OPERIT_V2_DOWNLOAD_PLATFORMS, getProductFromPath, selectOperit2Release, getOperit2PlatformAssets, getPlannedOperit2PlatformAssets } = products.module;
 const { resolveLegacyPath, canonicalizeSiteHref } = (await loadTsModule('../src/routing/paths.ts', { '../config/products.ts': products.url })).module;
 const { getRouteMetadata } = (await loadTsModule('../src/config/routeMetadata.ts', { './products.ts': products.url })).module;
 const { buildMarkdownCandidates, isEditableMarkdownPath } = (await loadTsModule('../src/utils/markdownPaths.ts')).module;
@@ -74,6 +74,14 @@ test('RC downloads choose the newest candidate or stable release and only matchi
   const stable = makeRelease('v2.0.0', false);
   assert.equal(selectOperit2Release([stable, rc]), stable);
   assert.equal(selectOperit2Release([preview, draft]), undefined);
+});
+
+test('planned RC downloads expose the canonical direct links before the release is published', () => {
+  const planned = ['android', 'windows', 'linux', 'macos'].flatMap(platform => getPlannedOperit2PlatformAssets(platform));
+  assert.equal(planned.length, 7);
+  assert(planned.every(asset => asset.browser_download_url === `https://github.com/AAswordman/Operit2/releases/download/v2.0.0-rc.1/${asset.name}`));
+  assert.equal(planned[0].name, 'operit2-app-android-arm64-v8a-2.0.0-rc.1.apk');
+  assert.equal(planned.at(-1).name, 'operit2-app-macos-universal-sandbox-2.0.0-rc.1.zip');
 });
 
 test('Markdown route links keep query strings, anchors and encoded paths', () => {
