@@ -55,8 +55,9 @@ export function getOperit2PlatformAssets(release: GitHubRelease, platform: GitHu
     if (!ext) return [];
     const variant = match[3].slice(0, -(`-${version}.${ext}`.length));
     const kind = match[1] === 'cli' ? 'CLI' : 'App';
-    const arch = variant.replace('arm64-v8a', 'ARM64').replace('armeabi-v7a', 'ARMv7').replace('aarch64', 'ARM64').replace('x86_64', 'x64').replace('universal', 'Universal');
-    return [{ ...asset, kind, label: `${kind} · ${arch} (.${ext})` }];
+    const arch = variant.replace('arm64-v8a', 'ARM64').replace('armeabi-v7a', 'ARMv7').replace('aarch64', 'ARM64').replace('x86_64', 'x64').replace('universal', 'Universal').replace('-unsandbox', ' · Unsandboxed').replace('-sandbox', '');
+    const packageType = kind === 'CLI' ? 'CLI' : ext === 'tar.gz' ? 'App' : ext.toUpperCase();
+    return [{ ...asset, kind, label: `${packageType} · ${arch}` }];
   });
   return assets.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
 }

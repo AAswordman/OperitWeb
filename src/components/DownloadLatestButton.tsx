@@ -10,6 +10,7 @@ import type { GitHubReleaseSource } from '../config/products';
 interface DownloadLatestButtonProps {
   releaseSource: GitHubReleaseSource;
   resolvedAssetUrl?: string;
+  endIcon?: React.ReactNode;
   downloadText: string;
   language: 'zh' | 'en';
   block?: boolean;
@@ -192,6 +193,7 @@ const measureMirrorDownloadSpeed = async (targetUrl: string, signal: AbortSignal
 const DownloadLatestButton: React.FC<DownloadLatestButtonProps> = ({
   releaseSource,
   resolvedAssetUrl,
+  endIcon,
   downloadText,
   language,
   block = false,
@@ -563,6 +565,7 @@ const DownloadLatestButton: React.FC<DownloadLatestButtonProps> = ({
       loading={isLoading || isTestingMirrors}
     >
       {downloadText}
+      {endIcon}
     </Button>
   );
 

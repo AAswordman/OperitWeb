@@ -42,7 +42,8 @@ export default function ProductDownloadPage({ generation, language }: { generati
           <div className="version-download-actions"><DownloadLatestButton releaseSource={source} downloadText={zh ? '下载 Operit 1 APK' : 'Download Operit 1 APK'} language={language} withMotion={false} /><a href={`https://github.com/${source.repository}/releases`} target="_blank" rel="noopener noreferrer"><GithubOutlined />{zh ? '历史版本与发布说明' : 'Release history'}</a></div>
         </> : <>
           <div className="version-download-release">
-            <p>{zh ? 'Operit 2 RC 发布' : 'Operit 2 release candidate'}{` · ${(release?.tag_name ?? OPERIT_V2_PLANNED_TAG).slice(1)}`}</p>
+            <div><p>{zh ? 'Operit 2 RC 发布' : 'Operit 2 release candidate'}{` · ${(release?.tag_name ?? OPERIT_V2_PLANNED_TAG).slice(1)}`}</p>
+              {!release && <span className="version-release-status" role="status">{releaseLoading ? (zh ? '正在获取发布信息…' : 'Loading releases…') : releaseError ? (zh ? '发布信息暂时无法确认' : 'Release information could not be confirmed') : (zh ? '安装包发布后即可下载' : 'Downloads available upon publication')}</span>}</div>
             <a href={releasePage} target="_blank" rel="noopener noreferrer"><GithubOutlined />{zh ? '历史版本与发布说明' : 'Release history'}</a>
           </div>
           <div className="version-platform-downloads">
@@ -55,8 +56,8 @@ export default function ProductDownloadPage({ generation, language }: { generati
                   <div><h3>{platform.id === 'harmonyos' ? (zh ? '鸿蒙' : 'HarmonyOS') : platform.name}</h3><span className="version-platform-caption">{platform.channel === 'github' ? (release?.tag_name ?? OPERIT_V2_PLANNED_TAG).slice(1) : platform.channel === 'testflight' ? 'TestFlight' : 'AppGallery'}</span></div>
                 </div>
                 {platform.channel === 'github' ? <div className="version-platform-assets">
-                  {assets.map(asset => <DownloadLatestButton key={asset.name} releaseSource={source} resolvedAssetUrl={asset.browser_download_url} downloadText={`${zh ? '下载' : 'Download'} ${asset.label}`} language={language} withMotion={false} buttonSize="middle" block />)}
-                  {!publishedAssets.length && <span className="version-platform-caption" role="status">{releaseLoading ? (zh ? '正在获取发布信息…' : 'Loading releases…') : releaseError ? (zh ? '发布信息暂时无法确认' : 'Release information could not be confirmed') : (zh ? '安装包发布后即可下载' : 'Available when the package is published')}</span>}
+                  {assets.map(asset => <DownloadLatestButton key={asset.name} releaseSource={source} resolvedAssetUrl={asset.browser_download_url} downloadText={`${zh ? '下载' : 'Download'} ${asset.label}`} language={language} withMotion={false} buttonSize="middle" buttonType="default" className={`version-primary-link${asset.kind === 'CLI' ? ' version-cli-link' : ''}`} endIcon={<ArrowRightOutlined />} />)}
+                  {release && !publishedAssets.length && <span className="version-platform-caption" role="status">{zh ? '该平台安装包待发布' : 'Package pending publication'}</span>}
                 </div> : <a className="version-primary-link" href={platform.url} target="_blank" rel="noopener noreferrer"><DownloadOutlined />{platform.channel === 'appgallery' ? (zh ? '通过 AppGallery 安装' : 'Install via AppGallery') : (zh ? '通过 TestFlight 安装' : 'Install via TestFlight')}<ArrowRightOutlined /></a>}
               </article>;
             })}

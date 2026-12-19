@@ -146,6 +146,15 @@ try {
     assert.match(text, /RC 发布.*2\.0\.0-rc\.1/s);
     assert.match(text, /Android.*Windows.*Linux/);
     assert.doesNotMatch(text, /公测群|QQ|邀请码|preview\.54/);
+    const buttonsMatch = await page.evaluate(() => {
+      const ios = document.querySelector('[data-platform="ios"] .version-primary-link');
+      const android = document.querySelector('[data-platform="android"] button');
+      const cli = document.querySelector('[data-platform="windows"] .version-cli-link');
+      return getComputedStyle(ios).backgroundColor === getComputedStyle(android).backgroundColor
+        && android.getBoundingClientRect().width < android.parentElement.getBoundingClientRect().width
+        && getComputedStyle(cli).backgroundColor !== getComputedStyle(android).backgroundColor;
+    });
+    assert(buttonsMatch, 'App and iOS buttons should use the same compact styling, with a distinct CLI button');
     assert.equal(await page.$$eval('[data-platform="android"] button', buttons => buttons.length), 1);
     assert.equal(await page.$$eval('[data-platform="windows"] button', buttons => buttons.length), 2);
     assert.equal(await page.$$eval('[data-platform="linux"] button', buttons => buttons.length), 3);
@@ -160,7 +169,7 @@ try {
     rcAvailable = false;
     try {
       await open('/v2/download', '[data-platform="android"] button');
-      await page.waitForFunction(() => document.querySelector('[data-platform="android"] [role="status"]')?.textContent.includes('安装包发布后'));
+      await page.waitForFunction(() => document.querySelector('.version-download-release [role="status"]')?.textContent.includes('安装包发布后'));
       for (const platform of ['android', 'windows', 'linux', 'macos']) assert(await page.$(`[data-platform="${platform}"] button`));
       await page.click('[data-platform="android"] button');
       await page.waitForSelector('.ant-modal-content', { visible: true });

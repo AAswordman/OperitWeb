@@ -40,7 +40,7 @@
 .version-platform-download h3 { font-size: 24px; font-weight: 600; letter-spacing: -.02em; margin: 0 0 6px; }
 .version-platform-caption { color: var(--site-muted); font-size: 11px; }
 .version-platform-download p { color: var(--site-muted); font-size: 13px; line-height: 1.8; }
-.version-platform-download .version-primary-link { width: auto; margin-top: auto; }
+.version-platform-download .version-primary-link { width: auto; margin-top: 0; min-height: 46px; line-height: 20px; }
 .version-download-panel .ant-alert { border: 1px solid var(--site-line); background: transparent; border-radius: 10px; padding: 20px; }
 .version-download-panel .ant-alert-description { color: var(--site-muted); font-size: 12px; line-height: 1.8; }
 .version-download-panel .ant-alert-message { font-size: 13px; }
@@ -61,5 +61,14 @@
 .version-download-release { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
 .version-download-release p { margin: 0; color: var(--site-muted); font-size: 14px; }
 .version-download-release a, .version-platform-assets > a { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
-.version-platform-assets { display: flex; flex-direction: column; width: 100%; gap: 10px; margin-top: auto; }
-.version-platform-assets .ant-btn { height: auto; min-height: 40px; white-space: normal; }
+.version-release-status { display: block; margin-top: 6px; color: var(--site-muted); font-size: 12px; }
+.version-platform-assets { display: flex; flex-direction: column; align-items: flex-start; width: 100%; gap: 10px; margin-top: 0; }
+.version-platform-assets .ant-btn.version-primary-link {
+  width: fit-content; max-width: 100%; height: auto; min-height: 46px; padding: 12px 18px; line-height: 20px;
+  margin-top: 0; gap: 12px; white-space: normal; font-size: 13px; font-weight: 500;
+  background: var(--site-ink); color: var(--site-bg) !important; border: 1px solid transparent; box-shadow: none;
+}
+.version-platform-assets .ant-btn.version-primary-link:hover { background: var(--site-ink); color: var(--site-bg) !important; border-color: transparent; opacity: .85; }
+.version-platform-assets .ant-btn.version-cli-link { background: var(--site-panel-soft); color: var(--site-ink) !important; border-color: var(--site-line); }
+.version-platform-assets .ant-btn.version-cli-link:hover { background: var(--site-panel-soft); color: var(--site-ink) !important; border-color: var(--site-muted); opacity: 1; }
+.version-platform-assets .ant-btn > .anticon:last-child { flex-shrink: 0; }
