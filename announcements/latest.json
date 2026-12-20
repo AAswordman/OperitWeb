@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "latestVersion": 6,
-  "latestFile": "/announcements/history/2026-07-18-third-party-plugin-sales-warning-v6.json",
-  "updatedAt": "2026-07-18T00:00:00+08:00",
+  "latestVersion": 7,
+  "latestFile": "/announcements/history/2026-12-20-operit2-rc1-release-v7.json",
+  "updatedAt": "2026-12-20T14:25:46+08:00",
   "notes": "For GitHub Pages, fetch this endpoint with a cache-busting query string."
 }
