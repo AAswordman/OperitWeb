@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "operit2-rc1-release-2026-12-20",
+  "version": 7,
+  "enabled": true,
+  "type": "modal",
+  "priority": "normal",
+  "countdownSec": 0,
+  "target": {
+    "minAppVersionCode": 0,
+    "maxAppVersionCode": null,
+    "channels": [
+      "stable",
+      "beta"
+    ],
+    "locale": "all"
+  },
+  "schedule": {
+    "startAt": "2026-12-20T14:25:46+08:00",
+    "endAt": null
+  },
+  "content": {
+    "defaultLocale": "zh-CN",
+    "locales": {
+      "zh-CN": {
+        "title": "Operit 2 RC1 发布！",
+        "body": "同一个模型，跑得更快，也更省钱。Frontier Harness 同模型自测对照中，Operit 2 Preview 50 在 23 款 Agent 中通过率排名第五，单题成本和耗时双双第一，速度约为第二名的 3 倍。\n\n支持 Android、iOS、鸿蒙、Windows、macOS、Linux 与 CLI。对话、任务和工作区多端同步，AI 可跨设备调用工具、执行任务，支持本地模型、Skill、MCP 与插件市场。\n\n完全开源，欢迎下载体验！\n\nhttps://operit.app/",
+        "acknowledge": "我知道了"
+      },
+      "en-US": {
+        "title": "Operit 2 RC1 Is Here!",
+        "body": "Same model, faster results, lower cost. In our same-model Frontier Harness comparison, Operit 2 Preview 50 ranked fifth in pass rate among 23 agents and first in both cost and time per task, running roughly three times as fast as the next-fastest entry.\n\nSupports Android, iOS, HarmonyOS, Windows, macOS, Linux and CLI. Conversations, tasks and workspaces stay in sync across devices. AI can use tools and execute tasks across your devices, with support for local models, Skills, MCP and the plugin marketplace.\n\nFully open source. Download and give it a try!\n\nhttps://operit.app/",
+        "acknowledge": "Got it"
+      }
+    }
+  },
+  "meta": {
+    "updatedAt": "2026-12-20T14:25:46+08:00",
+    "source": "https://operit.app/announcements/history/2026-12-20-operit2-rc1-release-v7.json"
+  }
+}
