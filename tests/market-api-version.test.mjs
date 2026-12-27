@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const source = readFileSync(new URL('../src/utils/operitMarketV2.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } });
-const { marketV2ApiVersion, marketV2VersionAsset, marketV2PlatformNames, marketV2AllPlatforms } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { marketV2ApiVersion, marketV2VersionAsset, marketV2PlatformNames, marketV2AllPlatforms, marketV2MatchesPlatform } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 
 test('script and package API labels preserve legacy contracts and per-release declarations', () => {
   for (const type of ['script', 'package']) {
@@ -31,4 +31,18 @@ test('market lists label only complete declarations as all platforms', () => {
   assert.equal(marketV2PlatformNames(['ios', 'ohos']), 'iOS · OpenHarmony');
   assert.equal(marketV2AllPlatforms(['android', 'web']), false);
   assert.equal(marketV2AllPlatforms(['android', 'ios', 'ohos', 'windows', 'macos', 'linux', 'web']), true);
+});
+
+test('platform filters distinguish unrestricted, universal and partial declarations on the latest release', () => {
+  const all = ['android', 'ios', 'ohos', 'windows', 'macos', 'linux', 'web'];
+  const legacy = { type: 'script', versions: [{ supportedPlatforms: all }] };
+  const mobile = { ...legacy, latestVersion: { supportedPlatforms: ['ios', 'android'] } };
+  const universal = { type: 'package', latestVersion: { supportedPlatforms: all } };
+  assert.equal(marketV2MatchesPlatform(legacy, ''), true);
+  assert.equal(marketV2MatchesPlatform(legacy, 'android'), false);
+  assert.equal(marketV2MatchesPlatform(mobile, 'ios'), true);
+  assert.equal(marketV2MatchesPlatform(mobile, 'all'), false);
+  assert.equal(marketV2MatchesPlatform(mobile, 'web'), false);
+  assert.equal(marketV2MatchesPlatform(universal, 'web'), true);
+  assert.equal(marketV2MatchesPlatform(universal, 'all'), true);
 });

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Button, Card, Col, Descriptions, Drawer, Image, Input, Layout, Row, Segmented, Space, Spin, Tag, Typography } from 'antd';
+import { Alert, Button, Card, Col, Descriptions, Drawer, Image, Input, Layout, Row, Segmented, Select, Space, Spin, Tag, Typography } from 'antd';
 import {
   DesktopOutlined,
   DownloadOutlined,
@@ -24,6 +24,8 @@ import {
   marketV2ApiVersion,
   marketV2PlatformNames,
   marketV2AllPlatforms,
+  marketV2PlatformLabels,
+  marketV2MatchesPlatform,
   marketV2VersionAsset,
   marketV2StaticUrl,
   localizeMarketEntry,
@@ -169,6 +171,7 @@ const uiText = {
     apiVersion: 'API 版本',
     supportedPlatforms: '支持平台',
     allPlatforms: '全平台',
+    anyPlatform: '不限平台',
     undeclaredPlatforms: '平台未声明',
     versions: '版本历史',
     appVersion: '应用版本',
@@ -205,6 +208,7 @@ const uiText = {
     apiVersion: 'API version',
     supportedPlatforms: 'Supported platforms',
     allPlatforms: 'All platforms',
+    anyPlatform: 'Any platform',
     undeclaredPlatforms: 'Platforms not declared',
     versions: 'Version history',
     appVersion: 'App version',
@@ -229,9 +233,16 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
     return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(languages[language].tag);
   };
   const [searchParams, setSearchParams] = useSearchParams();
-  const page = parsePageFromQuery(searchParams.get('page'));
+  const requestedPage = parsePageFromQuery(searchParams.get('page'));
   const sort = parseSortFromQuery(searchParams.get('sort'));
   const filter = parseFilterFromQuery(searchParams.get('market'));
+  const showPlatform = filter === 'all' || filter === 'package' || filter === 'script';
+  const selectedPlatform = searchParams.get('platform') || '';
+  const platform = showPlatform && (selectedPlatform === 'all' || Object.hasOwn(marketV2PlatformLabels, selectedPlatform))
+    ? selectedPlatform : '';
+  const filterByPlatform = platform !== '';
+  const feedPage = filterByPlatform ? 1 : requestedPage;
+  const feed = filterByPlatform && filter !== 'all' ? `type/${filter}` : 'all';
   const requestRef = useRef(0);
 
   const [manifest, setManifest] = useState<MarketV2Manifest | null>(null);
@@ -260,11 +271,13 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
 
   const activeTranslations = language === 'en' ? translations : undefined;
 
-  const setQuery = useCallback((next: { page?: number; sort?: MarketSort; filter?: MarketFilter }) => {
+  const setQuery = useCallback((next: { page?: number; sort?: MarketSort; filter?: MarketFilter; platform?: string }) => {
     const params = new URLSearchParams(searchParams);
     if (next.page !== undefined) params.set('page', String(next.page));
     if (next.sort !== undefined) params.set('sort', next.sort);
     if (next.filter !== undefined) params.set('market', next.filter);
+    if (next.platform) params.set('platform', next.platform);
+    if (next.platform === '' || next.filter === 'skill' || next.filter === 'mcp') params.delete('platform');
     setSearchParams(params, { replace: true });
   }, [searchParams, setSearchParams]);
 
@@ -273,16 +286,28 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
     setLoading(true);
     setError(null);
     try {
+      // Static feeds are paged by rank. Apply platform selection before paginating the matches.
+      const readPage = (number: number) => fetchMarketV2Json<MarketV2ListPage>(
+        marketV2StaticUrl(`lists/${feed}/${sort}/page-${number}.json`),
+      );
       const [nextManifest, pageData] = await Promise.all([
         fetchMarketV2Json<MarketV2Manifest>(marketV2StaticUrl('manifest.json')),
-        fetchMarketV2Json<MarketV2ListPage>(marketV2StaticUrl(`lists/all/${sort}/page-${page}.json`)),
+        readPage(feedPage),
       ]);
       if (requestId !== requestRef.current) return;
       if (nextManifest.marketVersion !== 2 || pageData.marketVersion !== 2) {
         throw new Error('market_version_not_supported');
       }
+      const pages = [pageData];
+      if (filterByPlatform) {
+        const count = Math.ceil((pageData.total || 0) / MARKET_V2_PAGE_SIZE);
+        const rest = await Promise.all(Array.from({ length: count - 1 }, (_, index) => readPage(index + 2)));
+        if (requestId !== requestRef.current) return;
+        if (rest.some(result => result.marketVersion !== 2)) throw new Error('market_version_not_supported');
+        pages.push(...rest);
+      }
       setManifest(nextManifest);
-      setItems((pageData.items || []).map(normalizeEntry));
+      setItems(pages.flatMap(result => result.items || []).map(normalizeEntry));
       setTotal(Number(pageData.total || 0));
       setGeneratedAt(pageData.generatedAt || nextManifest.generatedAt || null);
     } catch (err) {
@@ -295,7 +320,7 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
         setLoading(false);
       }
     }
-  }, [page, sort, t.loadError]);
+  }, [feed, feedPage, filterByPlatform, sort, t.loadError]);
 
   useEffect(() => {
     void loadPage();
@@ -305,6 +330,7 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
     const query = searchText.trim().toLowerCase();
     return items.flatMap(entry => {
       if (filter !== 'all' && entry.type !== filter) return [];
+      if (!marketV2MatchesPlatform(entry, platform)) return [];
       const localized = localizeMarketEntry(entry, activeTranslations);
       if (!query) return [{ entry, localized }];
       const haystack = [
@@ -325,9 +351,13 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
       ].filter(Boolean).join(' ').toLowerCase();
       return haystack.includes(query) ? [{ entry, localized }] : [];
     });
-  }, [activeTranslations, filter, items, language, manifest, searchText]);
+  }, [activeTranslations, filter, items, language, manifest, platform, searchText]);
 
-  const totalPages = Math.max(1, Math.ceil(total / MARKET_V2_PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil((filterByPlatform ? filteredItems.length : total) / MARKET_V2_PAGE_SIZE));
+  const page = filterByPlatform ? Math.min(requestedPage, totalPages) : requestedPage;
+  const visibleItems = filterByPlatform
+    ? filteredItems.slice((page - 1) * MARKET_V2_PAGE_SIZE, page * MARKET_V2_PAGE_SIZE)
+    : filteredItems;
   const pageNumbers = useMemo(() => {
     const start = Math.max(1, page - 2);
     const end = Math.min(totalPages, start + 4);
@@ -372,11 +402,27 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
                 options={SORTS.map(value => ({ label: sortLabel(value, language), value }))}
                 onChange={value => setQuery({ sort: value as MarketSort, page: 1 })}
               />
+              {showPlatform && (
+                <Select
+                  aria-label={t.supportedPlatforms}
+                  style={{ minWidth: 155 }}
+                  value={platform}
+                  options={[
+                    { value: '', label: t.anyPlatform },
+                    { value: 'all', label: t.allPlatforms },
+                    ...Object.entries(marketV2PlatformLabels).map(([value, label]) => ({ value, label })),
+                  ]}
+                  onChange={value => setQuery({ platform: value, page: 1 })}
+                />
+              )}
               <Input
                 allowClear
                 prefix={<SearchOutlined />}
                 value={searchText}
-                onChange={event => setSearchText(event.target.value)}
+                onChange={event => {
+                  setSearchText(event.target.value);
+                  if (filterByPlatform && requestedPage !== 1) setQuery({ page: 1 });
+                }}
                 placeholder={t.searchPlaceholder}
                 className="market-search"
               />
@@ -409,7 +455,7 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
             <Alert className="market-empty" type="info" showIcon message={t.noData} />
           ) : (
             <Row gutter={[16, 16]}>
-              {filteredItems.map(({ entry, localized }, index) => {
+              {visibleItems.map(({ entry, localized }, index) => {
                 const assetId = firstAssetId(entry);
                 const sourceUrl = sourceUrlOf(entry);
                 const platforms = entry.latestVersion?.supportedPlatforms;
@@ -441,7 +487,7 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
                             <div className="market-item-tags">
                               {entry.categoryId && <Tag className="market-chip">{categoryName(manifest, language, entry.categoryId)}</Tag>}
                               {versionOf(entry) && <Tag className="market-chip">v{versionOf(entry)}</Tag>}
-                              {marketV2ApiVersion(entry) && <Tag color={marketV2ApiVersion(entry) === '2.0.0' ? 'blue' : undefined}>API {marketV2ApiVersion(entry)}</Tag>}
+                              {marketV2ApiVersion(entry) && <Tag color={marketV2ApiVersion(entry)?.startsWith('2.') ? 'blue' : undefined}>API {marketV2ApiVersion(entry)}</Tag>}
                               {entry.artifact?.projectId && <Tag className="market-chip">{entry.artifact.projectId}</Tag>}
                             </div>
                             {(entry.type === 'package' || entry.type === 'script') && (

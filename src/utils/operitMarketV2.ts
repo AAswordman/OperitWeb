@@ -125,18 +125,26 @@ export function marketV2ApiVersion(entry: MarketV2Entry, version = entry.latestV
   return version?.apiVersion?.trim() || '1.0.0';
 }
 
-const platformNames: Record<string, string> = {
+export const marketV2PlatformLabels: Record<string, string> = {
   android: 'Android', ios: 'iOS', ohos: 'OpenHarmony', windows: 'Windows', macos: 'macOS', linux: 'Linux', web: 'Web',
 };
 
 /** Labels a release as universal only when every supported host is listed. */
 export function marketV2AllPlatforms(platforms: string[]): boolean {
-  return Object.keys(platformNames).every(id => platforms.includes(id));
+  return Object.keys(marketV2PlatformLabels).every(id => platforms.includes(id));
+}
+
+/** Keeps undeclared entries visible only when no platform is selected. */
+export function marketV2MatchesPlatform(entry: MarketV2Entry, platform: string): boolean {
+  if (!platform) return true;
+  if (entry.type !== 'package' && entry.type !== 'script') return false;
+  const ids = entry.latestVersion?.supportedPlatforms;
+  return !!ids && (platform === 'all' ? marketV2AllPlatforms(ids) : ids.includes(platform));
 }
 
 /** Formats a release's platform declaration for the public market and review queue. */
 export function marketV2PlatformNames(platforms: string[]): string {
-  return platforms.map(id => platformNames[id] ?? id).join(' · ');
+  return platforms.map(id => marketV2PlatformLabels[id] ?? id).join(' · ');
 }
 
 /** Selects only the asset belonging to the requested release. */
