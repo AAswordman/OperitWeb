@@ -1,3 +1,4 @@
+import { v2Tutorials } from '../config/v2Tutorials';
 import { lazy } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import MainLayout from '../layouts/MainLayout';
@@ -66,6 +67,10 @@ export default function AppRoutes(preferences: SitePreferences) {
         <Route path="guide" element={<GuideV2Page language={language} />}>
           <Route index element={<MarkdownRenderer file={`${PRODUCTS.v2.markdownRoot}/index`} language={language} />} />
           <Route path="release-information" element={<MarkdownRenderer file={`${PRODUCTS.v2.markdownRoot}/release-information`} language={language} />} />
+          {v2Tutorials.map(({ slug }) => (
+            <Route key={slug} path={`beginner-tutorial/${slug}`}
+              element={<MarkdownRenderer file={`${PRODUCTS.v2.markdownRoot}/beginner-tutorial/${slug}`} language={language} originalOnly />} />
+          ))}
         </Route>
         <Route path="market/*" element={<LegacyRedirect />} />
       </Route>

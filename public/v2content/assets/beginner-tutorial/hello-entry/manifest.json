@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "toolpkg_id": "com.example.hello_entry",
+  "version": "1.0.0",
+  "api_version": "2.0.1",
+  "main": "main.js",
+  "display_name": { "zh": "入口演示", "en": "Hello Entry" },
+  "description": { "zh": "从两个地方打开同一页。", "en": "One page, two entries." },
+  "enabled_by_default": false,
+  "subpackages": [],
+  "resources": []
+}

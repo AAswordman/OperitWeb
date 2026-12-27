@@ -523,7 +523,7 @@ const DownloadLatestButton: React.FC<DownloadLatestButtonProps> = ({
 
   const isV2 = releaseSource.repository === PRODUCTS.v2.download.repository;
   const guidePath = isV2 ? PRODUCTS.v2.guidePath : PRODUCTS.v1.guidePath;
-  const quickStartPath = isV2 ? `${guidePath}/release-information` : `${guidePath}/beginner-tutorial/01-quick-start`;
+  const quickStartPath = `${guidePath}/beginner-tutorial/01-quick-start`;
   const siteRoot = typeof window === 'undefined' ? '' : `${window.location.origin}${window.location.pathname}`;
   const guideUrl = `${siteRoot}#${guidePath}`;
   const quickStartUrl = `${siteRoot}#${quickStartPath}`;
