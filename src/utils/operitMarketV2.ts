@@ -129,6 +129,11 @@ const platformNames: Record<string, string> = {
   android: 'Android', ios: 'iOS', ohos: 'OpenHarmony', windows: 'Windows', macos: 'macOS', linux: 'Linux', web: 'Web',
 };
 
+/** Labels a release as universal only when every supported host is listed. */
+export function marketV2AllPlatforms(platforms: string[]): boolean {
+  return Object.keys(platformNames).every(id => platforms.includes(id));
+}
+
 /** Formats a release's platform declaration for the public market and review queue. */
 export function marketV2PlatformNames(platforms: string[]): string {
   return platforms.map(id => platformNames[id] ?? id).join(' · ');

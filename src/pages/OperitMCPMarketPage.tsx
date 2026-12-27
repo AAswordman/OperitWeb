@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Button, Card, Col, Descriptions, Drawer, Image, Input, Layout, Row, Segmented, Space, Spin, Tag, Typography } from 'antd';
 import {
+  DesktopOutlined,
   DownloadOutlined,
   EyeOutlined,
   GithubOutlined,
@@ -22,6 +23,7 @@ import {
   marketV2DownloadUrl,
   marketV2ApiVersion,
   marketV2PlatformNames,
+  marketV2AllPlatforms,
   marketV2VersionAsset,
   marketV2StaticUrl,
   localizeMarketEntry,
@@ -166,6 +168,8 @@ const uiText = {
     formatVersion: '格式版本',
     apiVersion: 'API 版本',
     supportedPlatforms: '支持平台',
+    allPlatforms: '全平台',
+    undeclaredPlatforms: '平台未声明',
     versions: '版本历史',
     appVersion: '应用版本',
     projectId: '项目 ID',
@@ -200,6 +204,8 @@ const uiText = {
     formatVersion: 'Format',
     apiVersion: 'API version',
     supportedPlatforms: 'Supported platforms',
+    allPlatforms: 'All platforms',
+    undeclaredPlatforms: 'Platforms not declared',
     versions: 'Version history',
     appVersion: 'App version',
     projectId: 'Project ID',
@@ -406,6 +412,7 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
               {filteredItems.map(({ entry, localized }, index) => {
                 const assetId = firstAssetId(entry);
                 const sourceUrl = sourceUrlOf(entry);
+                const platforms = entry.latestVersion?.supportedPlatforms;
                 return (
                   <Col xs={24} md={12} xl={8} key={entry.id}>
                     <div className="market-item-wrap" style={{ animationDelay: `${Math.min(index * 0.03, 0.3)}s` }}>
@@ -437,6 +444,14 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
                               {marketV2ApiVersion(entry) && <Tag color={marketV2ApiVersion(entry) === '2.0.0' ? 'blue' : undefined}>API {marketV2ApiVersion(entry)}</Tag>}
                               {entry.artifact?.projectId && <Tag className="market-chip">{entry.artifact.projectId}</Tag>}
                             </div>
+                            {(entry.type === 'package' || entry.type === 'script') && (
+                              <div className="market-item-platforms" title={platforms?.length ? marketV2PlatformNames(platforms) : t.undeclaredPlatforms}>
+                                <DesktopOutlined aria-label={t.supportedPlatforms} />
+                                {platforms?.length ? (
+                                  <strong>{marketV2AllPlatforms(platforms) ? t.allPlatforms : marketV2PlatformNames(platforms)}</strong>
+                                ) : t.undeclaredPlatforms}
+                              </div>
+                            )}
                             <div className="market-item-meta">
                               <span><UserOutlined /> {entry.publisher?.login || entry.author?.login || entry.publisherId || entry.authorId || t.notProvided}</span>
                               <span><LikeOutlined /> {likeCountOf(entry)}</span>

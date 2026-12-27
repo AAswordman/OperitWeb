@@ -351,6 +351,20 @@
   color: var(--site-muted);
 }
 
+.market-item-platforms {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--site-muted);
+}
+
+.market-item-platforms strong {
+  font-weight: 500;
+  color: var(--site-text);
+}
+
 .market-item-meta {
   display: flex;
   align-items: center;
