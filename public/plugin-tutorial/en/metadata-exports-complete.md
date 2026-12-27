@@ -79,7 +79,7 @@ Add `"supported_platforms": ["android", "web"]` to the root of `METADATA`. Repla
 
 Use `Tools.Files` for VFS operations and `Tools.Net` for network requests. Keep the terminal for build and packaging tasks. Document any external commands, permissions and platform limits required at runtime.
 
-Clients that support this field preselect the declared platforms when you choose the plugin. Check the actual release file and adjust the selection before publishing. Edits apply only to this market version. An empty selection leaves support unspecified. The recommendation boost grows with the platform coverage of the latest approved release.
+Clients that support this field preselect the declared platforms when you choose the plugin. Select **All platforms** to check all seven IDs. Clearing any platform also clears that selection. Confirm support before publishing. Edits apply only to this market version. An empty selection leaves support unspecified. The recommendation boost grows with the platform coverage of the latest approved release.
 
 ## Take the example apart and understand it
 

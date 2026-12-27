@@ -197,7 +197,7 @@ Artifact 类提交以 `ghOwner`、`ghRepo`、`ghReleaseTag`、`assetName` 和 `s
 
 `script` 和 `package` 的首次发布和发布新版本都可提交 `version.supportedPlatforms`。独立脚本 `METADATA` 或 ToolPkg `manifest.json` 根对象的 `"supported_platforms": ["android", "windows", "web"]` 会预填发布表单。作者可按本次发布实际情况修改，提交结果只写入这个市场版本。
 
-- 允许的 ID 为 `android`、`windows`、`linux`、`macos`、`ios`、`ohos`（OpenHarmony）和 `web`。声明全平台时逐项列出七个 ID。数组去重，非法 ID 或非数组返回 HTTP 400。
+- 允许的 ID 为 `android`、`windows`、`linux`、`macos`、`ios`、`ohos`（OpenHarmony）和 `web`。表单勾选“全平台”时提交七个具体 ID。列表按版本实际包含的 ID 判断是否显示“全平台”，所有发布者使用同一规则。数组去重，非法 ID 或非数组返回 HTTP 400。
 - 缺省和空数组均表示未声明。D1 迁移 `014_version_supported_platforms.sql` 只新增可空列，历史版本保持 NULL。未声明时响应省略该字段。旧版客户端可继续发布和读取，v1 接口不变。
 - 公开列表、条目分片、发布者和审核详情按版本返回 `versions[].supportedPlatforms`。`latestVersion.supportedPlatforms` 对应该视图最新版本。版本列表中的每项也携带各自的声明。公开推荐只计最新已审核版本，每个有效平台等额增加权重，七个平台合计增加 50%。未声明时沿用原分数。平台声明不改变 API 版本、应用版本限制或安装流程。
 
