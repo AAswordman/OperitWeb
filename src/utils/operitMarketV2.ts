@@ -56,6 +56,7 @@ export interface MarketV2Entry {
     minAppVer?: string;
     maxAppVer?: string;
     apiVersion?: string;
+    supportedPlatforms?: string[];
     changelog?: string;
     installConfig?: string;
     runtimePackageId?: string;
@@ -68,6 +69,7 @@ export interface MarketV2Entry {
     minAppVer?: string;
     maxAppVer?: string;
     apiVersion?: string;
+    supportedPlatforms?: string[];
     changelog?: string;
     installConfig?: string;
     runtimePackageId?: string;
@@ -121,6 +123,15 @@ export interface MarketV2MyEntrySummary {
 export function marketV2ApiVersion(entry: MarketV2Entry, version = entry.latestVersion): string | undefined {
   if (entry.type !== 'script' && entry.type !== 'package') return undefined;
   return version?.apiVersion?.trim() || '1.0.0';
+}
+
+const platformNames: Record<string, string> = {
+  android: 'Android', ios: 'iOS', ohos: 'OpenHarmony', windows: 'Windows', macos: 'macOS', linux: 'Linux', web: 'Web',
+};
+
+/** Formats a release's platform declaration for the public market and review queue. */
+export function marketV2PlatformNames(platforms: string[]): string {
+  return platforms.map(id => platformNames[id] ?? id).join(' · ');
 }
 
 /** Selects only the asset belonging to the requested release. */

@@ -21,6 +21,7 @@ import { publishArtifactMutation, publishRepoMutation } from './translators/publ
 import { curationUpdate, reviewApproveEntry, reviewApproveVersion, reviewCorrectVersionMetadata, reviewRejectEntry, reviewRejectVersion, reviewRequestChangesEntry, reviewRequestChangesVersion } from './translators/review.js';
 import { withdrawAndBlockAuthor } from './translators/moderation.js';
 import { notifyReview } from './translators/notify.js';
+import { versionPlatforms } from './store/renderers/row.js';
 import { buildEntryItem } from './store/renderers/entryBundle.js';
 import type { GitHubReleaseInfo, GitHubRepoInfo, JsonObject, MarketEnv, MarketMutation, MarketStore, Row } from './types.js';
 
@@ -47,7 +48,7 @@ interface EntryRoutes {
   refreshSocialPreviews(request: Request, env: MarketEnv): Promise<JsonObject>;
 }
 
-interface VersionInput { version: string; formatVer: string; minAppVer: string; maxAppVer?: string; changelog?: string; runtimePackageId?: string; apiVersion?: string }
+interface VersionInput { version: string; formatVer: string; minAppVer: string; maxAppVer?: string; changelog?: string; runtimePackageId?: string; apiVersion?: string; supportedPlatforms?: string[] }
 interface EntryUpdateInput { title?: string; description?: string; detail?: string; categoryId?: string; allowPublicUpdates?: boolean }
 interface RepoVersionBody { refType: string; refName: string; installConfig?: string }
 interface ArtifactAssetBody { kind: string; url: string; ghOwner: string; ghRepo: string; ghReleaseTag: string; assetName: string; sha256: string; projectId?: string; runtimePackageId?: string }
@@ -514,6 +515,7 @@ async function handleMyEntryDetail(request: Request, env: MarketEnv): Promise<Js
           minAppVer: text(version.min_app_ver),
           maxAppVer: text(version.max_app_ver),
           ...(optionalString(version.api_version) ? { apiVersion: text(version.api_version) } : {}),
+          ...versionPlatforms(version),
           changelog: text(version.changelog),
           stateCode: text(version.state_code),
           runtimePackageId: text(version.runtime_pkg),
@@ -957,6 +959,7 @@ function reviewVersionSummary(row: Row): JsonObject {
       maxAppVer: text(row.max_app_ver),
       runtimePackageId: text(row.runtime_pkg),
       ...(optionalString(row.api_version) ? { apiVersion: text(row.api_version) } : {}),
+      ...versionPlatforms(row),
       stateCode: text(row.version_state_code),
       changelog: text(row.changelog),
       createdAt: text(row.version_created_at),
@@ -980,6 +983,7 @@ function versionDetail(version: Row, reviewDetail?: Row): JsonObject {
     minAppVer: text(version.min_app_ver),
     maxAppVer: text(version.max_app_ver),
     ...(optionalString(version.api_version) ? { apiVersion: text(version.api_version) } : {}),
+    ...versionPlatforms(version),
     stateCode: text(version.state_code),
     changelog: text(version.changelog),
     createdAt: text(version.created_at),
@@ -1092,11 +1096,25 @@ function parseVersion(value: string): { parts: number[]; suffix: string } {
   const parts = core.split('.').map((part) => Number.parseInt(part, 10)).map((part) => Number.isFinite(part) ? part : 0);
   return { parts, suffix };
 }
+const platformIds = new Set(['android', 'windows', 'linux', 'macos', 'ios', 'ohos', 'web']);
+
+/** Validate the optional declaration once for initial and subsequent artifact releases. */
+function parseSupportedPlatforms(value: unknown): string[] {
+  if (!Array.isArray(value) || !value.every(id => typeof id === 'string' && platformIds.has(id))) {
+    throw new MarketError('validation_failed', 'version.supportedPlatforms must be an array of known platform IDs', 400);
+  }
+  return [...new Set<string>(value)];
+}
+
 function requireVersionInput(input: Record<string, unknown>, type: string): VersionInput {
   if (input.apiVersion !== undefined && typeof input.apiVersion !== 'string') {
     throw new MarketError('validation_failed', 'version.apiVersion must be a string', 400);
   }
-  const version = { version: requireString(input.version, 'version.version'), formatVer: requireString(input.formatVer, 'version.formatVer'), minAppVer: requireString(input.minAppVer, 'version.minAppVer'), ...(input.maxAppVer !== undefined ? { maxAppVer: requireString(input.maxAppVer, 'version.maxAppVer') } : {}), ...(input.changelog !== undefined ? { changelog: requireString(input.changelog, 'version.changelog') } : {}), ...(input.runtimePackageId !== undefined ? { runtimePackageId: requireString(input.runtimePackageId, 'version.runtimePackageId') } : {}), ...(input.apiVersion !== undefined ? { apiVersion: requireString(input.apiVersion, 'version.apiVersion') } : {}) };
+  const version: VersionInput = { version: requireString(input.version, 'version.version'), formatVer: requireString(input.formatVer, 'version.formatVer'), minAppVer: requireString(input.minAppVer, 'version.minAppVer'), ...(input.maxAppVer !== undefined ? { maxAppVer: requireString(input.maxAppVer, 'version.maxAppVer') } : {}), ...(input.changelog !== undefined ? { changelog: requireString(input.changelog, 'version.changelog') } : {}), ...(input.runtimePackageId !== undefined ? { runtimePackageId: requireString(input.runtimePackageId, 'version.runtimePackageId') } : {}), ...(input.apiVersion !== undefined ? { apiVersion: requireString(input.apiVersion, 'version.apiVersion') } : {}) };
+  if (isArtifactType(type) && input.supportedPlatforms !== undefined) {
+    const platforms = parseSupportedPlatforms(input.supportedPlatforms);
+    if (platforms.length) version.supportedPlatforms = platforms;
+  }
   validateArtifactApiVersion(type, version.apiVersion, version.minAppVer, version.maxAppVer);
   return version;
 }

@@ -177,6 +177,7 @@ async function publishScriptArtifact(entryRoutes, env, session, version = '1.0.0
       formatVer: metadata.formatVer ?? 'script',
       minAppVer: metadata.minAppVer ?? '1.2.0',
       ...(metadata.maxAppVer !== undefined ? { maxAppVer: metadata.maxAppVer } : {}),
+      supportedPlatforms: metadata.supportedPlatforms,
       ...(metadata.apiVersion !== undefined ? { apiVersion: metadata.apiVersion } : {}),
       projectId,
       runtimePackageId: projectId,
@@ -194,7 +195,7 @@ async function publishScriptArtifact(entryRoutes, env, session, version = '1.0.0
   return entryRoutes.publish(req, env);
 }
 
-async function submitArtifactVersion(entryRoutes, env, session, entryId, { type = 'script', version, projectId, apiVersion, minAppVer = '1.2.0', githubId = GITHUB_ID_PUBLISHER, owner = 'pub1', repo = 'OperitForge', formatVer = 'script', releaseTag, assetName, logo = false }) {
+async function submitArtifactVersion(entryRoutes, env, session, entryId, { type = 'script', version, projectId, apiVersion, supportedPlatforms, minAppVer = '1.2.0', githubId = GITHUB_ID_PUBLISHER, owner = 'pub1', repo = 'OperitForge', formatVer = 'script', releaseTag, assetName, logo = false }) {
   releaseTag = releaseTag ?? `${type}-test-v${version}`;
   assetName = assetName ?? `${type}-test-${version}.zip`;
   env.mockGitHubGetRelease = async () => ({
@@ -213,6 +214,7 @@ async function submitArtifactVersion(entryRoutes, env, session, entryId, { type 
       version,
       formatVer,
       minAppVer,
+      supportedPlatforms,
       ...(apiVersion !== undefined ? { apiVersion } : {}),
       projectId,
       runtimePackageId: projectId,
@@ -280,7 +282,7 @@ test('artifact publish uses GitHub canonical asset URL instead of the submitted 
 });
 
 for (const type of ['script', 'package']) {
-  test(`${type} versions expose per-release API contracts across market v2 reads`, async () => {
+  test(`${type} versions expose per-release API contracts and platforms across market v2 reads`, async () => {
     const ctx = await makeEnv();
     const { env, db, r2, store } = ctx;
     const { createEntryRoutes } = await import('../dist/entry.js');
@@ -293,6 +295,7 @@ for (const type of ['script', 'package']) {
       type,
       formatVer: type === 'package' ? 'toolpkg_v2' : 'script',
       apiVersion: '1.0.0',
+      supportedPlatforms: ['android'],
     });
     assert.equal(rows(db, 'SELECT api_version FROM market_versions WHERE id = ?', [first.versionId])[0].api_version, '1.0.0');
     await entryRoutes.reviewApprove(makeAdminRequest(`http://api/market/v2/entries/${first.entryId}/review/approve`, 'POST', { entryId: first.entryId, versionId: first.versionId }), env);
@@ -304,27 +307,34 @@ for (const type of ['script', 'package']) {
       formatVer: type === 'package' ? 'toolpkg_v2' : 'script',
       apiVersion: '2.0.0',
       minAppVer: '2.0.0',
+      supportedPlatforms: ['web', 'ios', 'web'],
     });
     assert.equal(rows(db, 'SELECT api_version FROM market_versions WHERE id = ?', [second.versionId])[0].api_version, '2.0.0');
     await entryRoutes.reviewApprove(makeAdminRequest(`http://api/market/v2/entries/${first.entryId}/review/approve`, 'POST', { entryId: first.entryId, versionId: second.versionId }), env);
 
     const privateDetail = await entryRoutes.myEntryDetail(makeRequest(`http://api/market/v2/my/entries/${first.entryId}/detail`, 'GET', undefined, pubSession), env);
     assert.equal(privateDetail.item.latestVersion.apiVersion, '2.0.0');
+    assert.deepEqual(privateDetail.item.latestVersion.supportedPlatforms, ['web', 'ios']);
     assert.equal(privateDetail.item.versions.find((version) => version.version === '1.0.0').apiVersion, '1.0.0');
 
     const reviewDetail = await entryRoutes.reviewEntryDetail(makeAdminRequest(`http://api/market/v2/admin/review/entries/${first.entryId}`, 'GET'), env);
     assert.equal(reviewDetail.versions.find((version) => version.version === '1.1.0').apiVersion, '2.0.0');
+    assert.deepEqual(reviewDetail.versions.find((version) => version.version === '1.1.0').supportedPlatforms, ['web', 'ios']);
 
     await store.materialize({ projection: 'entry.versions', scope: { entryId: first.entryId } });
     await createBuildRoutes().buildR2(env);
 
     const entryVersions = r2.readJson(`market/v2/entries/${first.entryId}/versions.json`);
     assert.equal(entryVersions.items.find((version) => version.version === '1.1.0').apiVersion, '2.0.0');
+    assert.deepEqual(entryVersions.items.find((version) => version.version === '1.1.0').supportedPlatforms, ['web', 'ios']);
     const shardItem = r2.readJson(`market/v2/entries/${entryShardOf(first.entryId)}.json`).entriesById[first.entryId];
     assert.equal(shardItem.latestVersion.apiVersion, '2.0.0');
+    assert.deepEqual(shardItem.latestVersion.supportedPlatforms, ['web', 'ios']);
     assert.equal(shardItem.versions.find((version) => version.version === '1.0.0').apiVersion, '1.0.0');
+    assert.deepEqual(shardItem.versions.find((version) => version.version === '1.0.0').supportedPlatforms, ['android']);
     const listItem = r2.readJson(`market/v2/lists/type/${type}/updated/page-1.json`).items.find((item) => item.id === first.entryId);
     assert.equal(listItem.latestVersion.apiVersion, '2.0.0');
+    assert.deepEqual(listItem.latestVersion.supportedPlatforms, ['web', 'ios']);
     assert.equal(listItem.versions.find((version) => version.version === '1.1.0').apiVersion, '2.0.0');
 
     afterTest(ctx);
@@ -340,6 +350,15 @@ test('artifact API validation applies to initial and subsequent publishes withou
     const session = createSession(GITHUB_ID_PUBLISHER, 'pub1');
     const legacy = await publishScriptArtifact(entryRoutes, env, session, '1.0.0', 'script.legacy.api');
     assert.equal(rows(db, 'SELECT api_version FROM market_versions WHERE id = ?', [legacy.versionId])[0].api_version, null);
+    assert.equal(rows(db, 'SELECT supported_platforms FROM market_versions WHERE id = ?', [legacy.versionId])[0].supported_platforms, null);
+    await assert.rejects(
+      publishScriptArtifact(entryRoutes, env, session, '1.0.0', 'script.bad.platforms', { supportedPlatforms: 'android' }),
+      /version.supportedPlatforms/,
+    );
+    await assert.rejects(
+      submitArtifactVersion(entryRoutes, env, session, legacy.entryId, { version: '1.1.0', projectId: 'script.legacy.api', supportedPlatforms: ['unknown'] }),
+      /version.supportedPlatforms/,
+    );
     await assert.rejects(
       publishScriptArtifact(entryRoutes, env, session, '1.0.0', 'script.bad.api', { apiVersion: ['2.0.0'], minAppVer: '2.0.0' }),
       /apiVersion must be a string/,

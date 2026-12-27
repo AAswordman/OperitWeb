@@ -193,6 +193,14 @@ Artifact 类提交以 `ghOwner`、`ghRepo`、`ghReleaseTag`、`assetName` 和 `s
 
 `script` 和 `package` 发布请求可在 `version.apiVersion` 传入宿主 API 版本；客户端脚本 METADATA 或 ToolPkg manifest 字段名为 `api_version`，发布到市场时映射为 `version.apiVersion`。字段保持可选，旧请求不传时继续接受；客户端将缺失声明解释为 `1.0.0`，数据库不改写历史记录。显式声明必须使用 `major.minor.patch` 字符串；API 2.0.0 及以上要求 `minAppVer >= 2.0.0`，且最小 App 版本不得高于最大版本。Skill 和 MCP 不使用脚本 API 契约。
 
+#### 版本支持平台
+
+`script` 和 `package` 的首次发布和发布新版本都可提交 `version.supportedPlatforms`。独立脚本 `METADATA` 或 ToolPkg `manifest.json` 根对象的 `"supported_platforms": ["android", "windows", "web"]` 会预填发布表单。作者可按本次发布实际情况修改，提交结果只写入这个市场版本。
+
+- 允许的 ID 为 `android`、`windows`、`linux`、`macos`、`ios`、`ohos`（OpenHarmony）和 `web`。声明全平台时逐项列出七个 ID。数组去重，非法 ID 或非数组返回 HTTP 400。
+- 缺省和空数组均表示未声明。D1 迁移 `014_version_supported_platforms.sql` 只新增可空列，历史版本保持 NULL。未声明时响应省略该字段。旧版客户端可继续发布和读取，v1 接口不变。
+- 公开列表、条目分片、发布者和审核详情按版本返回 `versions[].supportedPlatforms`。`latestVersion.supportedPlatforms` 对应该视图最新版本。版本列表中的每项也携带各自的声明。公开推荐只计最新已审核版本，每个有效平台等额增加权重，七个平台合计增加 50%。未声明时沿用原分数。平台声明不改变 API 版本、应用版本限制或安装流程。
+
 公开列表、详情和版本历史均展示对应版本的 API 声明。下载以 `assets[].versionId` 关联具体发布版本；不能依赖资产数组顺序。现有静态目录、接口路径和字段结构保持兼容，旧 OP1 客户端忽略新增字段，旧客户端自身不会增加 API 版本拦截。
 
 每次发布会在响应结束后写入调试日志：
@@ -215,7 +223,7 @@ PATCH https://api.operit.app/market/v2/entries/{entryId}
 Authorization: Bearer <market_session>
 ```
 
-请求体只允许最初 `publisher` 修改 entry 级字段：`title`、`description`、`detail`、`categoryId`、`allowPublicUpdates`。该接口不允许修改条目归属、历史版本发布者或版本级 `apiVersion`；其他投稿者要更新市场说明，必须随新版本提交待审核的 `description` 或 `detail` patch。
+请求体只允许最初 `publisher` 修改 entry 级字段：`title`、`description`、`detail`、`categoryId`、`allowPublicUpdates`。该接口不允许修改条目归属、历史版本发布者或版本级 `apiVersion` 和 `supportedPlatforms`；其他投稿者要更新市场说明，必须随新版本提交待审核的 `description` 或 `detail` patch。
 
 该接口只更新 Entry 元数据，不创建 Version，也不改变现有 Entry 状态。投影会异步刷新；已公开 Entry 的元数据更新会在下一次对应 projection materialize 后反映到公开读取层。
 
@@ -303,6 +311,7 @@ Artifact 类（`script` / `package`）请求体：
     "formatVer": "toolpkg_v2",
     "minAppVer": "1.2.0",
     "apiVersion": "1.0.0",
+    "supportedPlatforms": ["android"],
     "projectId": "...",
     "runtimePackageId": "..."
   }

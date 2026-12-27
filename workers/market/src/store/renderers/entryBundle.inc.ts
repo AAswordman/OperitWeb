@@ -1,6 +1,6 @@
 import { isArtifactType, isRepoType } from '../../shared.js';
 import type { RendererContext, Row } from '../../types.js';
-import { rowOptionalText, rowText } from './row.js';
+import { rowOptionalText, rowText, versionPlatforms } from './row.js';
 import type { EntryItem } from './entryBundle.js';
 
 export async function buildEntryItem(d1: RendererContext['d1'], entry: Row): Promise<EntryItem> {
@@ -38,6 +38,7 @@ export async function buildEntryItem(d1: RendererContext['d1'], entry: Row): Pro
       ...(versionPublisher ? { publisher: { id: rowText(version, 'publisher_id'), login: rowText(versionPublisher, 'github_login'), avatar: rowText(versionPublisher, 'owner_avatar') } } : {}),
       ...(rowOptionalText(version, 'max_app_ver') ? { maxAppVer: rowText(version, 'max_app_ver') } : {}),
       ...(rowOptionalText(version, 'api_version') ? { apiVersion: rowText(version, 'api_version') } : {}),
+      ...versionPlatforms(version),
       ...(rowOptionalText(version, 'changelog') ? { changelog: rowText(version, 'changelog') } : {}),
       ...(repoVersion && rowOptionalText(repoVersion, 'install_config') ? { installConfig: rowText(repoVersion, 'install_config') } : {}),
       ...(rowOptionalText(version, 'runtime_pkg') ? { runtimePackageId: rowText(version, 'runtime_pkg') } : {}),
@@ -48,7 +49,7 @@ export async function buildEntryItem(d1: RendererContext['d1'], entry: Row): Pro
   if (!latest) return item;
   const repoVersion = isRepoType(type) ? await d1.getRepoVersion(rowText(latest, 'id')) : null;
   const latestPublisher = rowOptionalText(latest, 'publisher_id') ? await d1.getAuthor(rowText(latest, 'publisher_id')) : null;
-  item.latestVersion = { id: rowText(latest, 'id'), version: rowText(latest, 'version'), formatVer: rowText(latest, 'format_ver'), minAppVer: rowText(latest, 'min_app_ver'), ...(rowOptionalText(latest, 'publisher_id') ? { publisherId: rowText(latest, 'publisher_id') } : {}), ...(latestPublisher ? { publisher: { id: rowText(latest, 'publisher_id'), login: rowText(latestPublisher, 'github_login'), avatar: rowText(latestPublisher, 'owner_avatar') } } : {}), ...(rowOptionalText(latest, 'max_app_ver') ? { maxAppVer: rowText(latest, 'max_app_ver') } : {}), ...(rowOptionalText(latest, 'api_version') ? { apiVersion: rowText(latest, 'api_version') } : {}), ...(rowOptionalText(latest, 'changelog') ? { changelog: rowText(latest, 'changelog') } : {}), ...(repoVersion && rowOptionalText(repoVersion, 'install_config') ? { installConfig: rowText(repoVersion, 'install_config') } : {}), ...(rowOptionalText(latest, 'runtime_pkg') ? { runtimePackageId: rowText(latest, 'runtime_pkg') } : {}), stateCode: rowText(latest, 'state_code'), ...(rowOptionalText(latest, 'published_at') ? { publishedAt: rowText(latest, 'published_at') } : {}) };
+  item.latestVersion = { id: rowText(latest, 'id'), version: rowText(latest, 'version'), formatVer: rowText(latest, 'format_ver'), minAppVer: rowText(latest, 'min_app_ver'), ...(rowOptionalText(latest, 'publisher_id') ? { publisherId: rowText(latest, 'publisher_id') } : {}), ...(latestPublisher ? { publisher: { id: rowText(latest, 'publisher_id'), login: rowText(latestPublisher, 'github_login'), avatar: rowText(latestPublisher, 'owner_avatar') } } : {}), ...(rowOptionalText(latest, 'max_app_ver') ? { maxAppVer: rowText(latest, 'max_app_ver') } : {}), ...(rowOptionalText(latest, 'api_version') ? { apiVersion: rowText(latest, 'api_version') } : {}), ...versionPlatforms(latest), ...(rowOptionalText(latest, 'changelog') ? { changelog: rowText(latest, 'changelog') } : {}), ...(repoVersion && rowOptionalText(repoVersion, 'install_config') ? { installConfig: rowText(repoVersion, 'install_config') } : {}), ...(rowOptionalText(latest, 'runtime_pkg') ? { runtimePackageId: rowText(latest, 'runtime_pkg') } : {}), stateCode: rowText(latest, 'state_code'), ...(rowOptionalText(latest, 'published_at') ? { publishedAt: rowText(latest, 'published_at') } : {}) };
   if (repoVersion) item.repoVersion = { refType: rowText(repoVersion, 'ref_type'), refName: rowText(repoVersion, 'ref_name'), ...(rowOptionalText(repoVersion, 'install_config') ? { installConfig: rowText(repoVersion, 'install_config') } : {}) };
   item.reactions = (await d1.getReactionCounts(item.id)).map((r: Row) => ({ reaction: rowText(r, 'reaction'), total: Number(r.total_count || 0) }));
   const likes = item.reactions.filter((r) => r.reaction === '+1' || r.reaction.toLowerCase() === 'like').reduce((sum, r) => sum + Number(r.total || 0), 0);

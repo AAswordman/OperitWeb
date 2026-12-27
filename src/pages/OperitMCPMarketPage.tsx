@@ -21,6 +21,7 @@ import {
   fetchMarketV2Json,
   marketV2DownloadUrl,
   marketV2ApiVersion,
+  marketV2PlatformNames,
   marketV2VersionAsset,
   marketV2StaticUrl,
   localizeMarketEntry,
@@ -164,6 +165,7 @@ const uiText = {
     version: '版本',
     formatVersion: '格式版本',
     apiVersion: 'API 版本',
+    supportedPlatforms: '支持平台',
     versions: '版本历史',
     appVersion: '应用版本',
     projectId: '项目 ID',
@@ -197,6 +199,7 @@ const uiText = {
     version: 'Version',
     formatVersion: 'Format',
     apiVersion: 'API version',
+    supportedPlatforms: 'Supported platforms',
     versions: 'Version history',
     appVersion: 'App version',
     projectId: 'Project ID',
@@ -541,6 +544,9 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
                 <Descriptions.Item label={t.version}>{selectedEntry.latestVersion?.version || t.notProvided}</Descriptions.Item>
                 <Descriptions.Item label={t.formatVersion}>{selectedEntry.latestVersion?.formatVer || t.notProvided}</Descriptions.Item>
                 {marketV2ApiVersion(selectedEntry) && <Descriptions.Item label={t.apiVersion}>{marketV2ApiVersion(selectedEntry)}</Descriptions.Item>}
+                {selectedEntry.latestVersion?.supportedPlatforms?.length ? (
+                  <Descriptions.Item label={t.supportedPlatforms}>{marketV2PlatformNames(selectedEntry.latestVersion.supportedPlatforms)}</Descriptions.Item>
+                ) : null}
                 <Descriptions.Item label={t.appVersion}>
                   {selectedEntry.latestVersion?.minAppVer || selectedEntry.latestVersion?.maxAppVer
                     ? `${selectedEntry.latestVersion?.minAppVer || '*'} - ${selectedEntry.latestVersion?.maxAppVer || '*'}`
@@ -569,6 +575,7 @@ const OperitMCPMarketPage: React.FC<OperitMCPMarketPageProps> = ({ language }) =
                       return <Space key={version.id} wrap>
                         <Tag>v{version.version}</Tag>
                         {marketV2ApiVersion(selectedEntry, version) && <Tag>API {marketV2ApiVersion(selectedEntry, version)}</Tag>}
+                        {version.supportedPlatforms?.length ? <Tag>{marketV2PlatformNames(version.supportedPlatforms)}</Tag> : null}
                         <Text type="secondary">{formatTime(version.publishedAt)}</Text>
                         {asset && <Button size="small" icon={<DownloadOutlined />} href={marketV2DownloadUrl(asset.id)} target="_blank">{t.download}</Button>}
                       </Space>;

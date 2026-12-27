@@ -11,6 +11,12 @@ export function rowOptionalText(row: Row, key: string): string | undefined {
   return String(value);
 }
 
+/** Exposes the same optional platform list in public, publisher and review records. */
+export function versionPlatforms(row: Row): { supportedPlatforms?: string[] } {
+  const platforms = rowOptionalText(row, 'supported_platforms');
+  return platforms ? { supportedPlatforms: JSON.parse(platforms) } : {};
+}
+
 export function rowBool(row: Row, key: string): boolean {
   return Boolean(row[key]);
 }

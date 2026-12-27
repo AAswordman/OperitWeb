@@ -52,6 +52,7 @@ import {
 import {
   fetchMarketV2Json,
   marketV2ApiUrl,
+  marketV2PlatformNames,
   marketV2StaticUrl,
   type MarketEntryType,
   type MarketV2Entry,
@@ -104,6 +105,7 @@ interface ReviewVersion {
   minAppVer?: string;
   maxAppVer?: string;
   apiVersion?: string;
+  supportedPlatforms?: string[];
   runtimePackageId?: string;
   stateCode: string;
   changelog?: string;
@@ -397,6 +399,7 @@ function normalizeVersion(version: ReviewEntrySummary['version'] | MarketV2Entry
     minAppVer: version.minAppVer,
     maxAppVer: version.maxAppVer,
     apiVersion: version.apiVersion,
+    supportedPlatforms: version.supportedPlatforms,
     runtimePackageId: version.runtimePackageId,
     stateCode: source.stateCode || fallbackState,
     changelog: version.changelog,
@@ -479,6 +482,7 @@ function renderVersionList(versions: ReviewVersion[], language: 'zh' | 'en', typ
               <Text type="secondary">min {version.minAppVer}</Text>
               {version.maxAppVer ? <Text type="secondary">max {version.maxAppVer}</Text> : null}
               {(type === 'script' || type === 'package') ? <Text type="secondary">API {version.apiVersion || '1.0.0'}</Text> : null}
+              {version.supportedPlatforms?.length ? <Tag>{marketV2PlatformNames(version.supportedPlatforms)}</Tag> : null}
               {version.runtimePackageId ? <Text type="secondary">runtime {version.runtimePackageId}</Text> : null}
               <Tag color={stateColor(version.stateCode)}>{getReviewStateLabel(version.stateCode, language)}</Tag>
               <Text type="secondary">{formatDateTime(version.publishedAt)}</Text>

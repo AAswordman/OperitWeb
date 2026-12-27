@@ -1,6 +1,6 @@
 import { isArtifactType, isRepoType } from '../../shared.js';
 import type { BuildSnapshot, Row } from '../../types.js';
-import { rowOptionalText, rowText } from './row.js';
+import { rowOptionalText, rowText, versionPlatforms } from './row.js';
 
 // Incremental D1-based item builder (used by listPage renderer)
 export { buildEntryItem } from './entryBundle.inc.js';
@@ -16,8 +16,8 @@ export interface EntryItem {
   repoVersion?: { refType: string; refName: string; installConfig?: string };
   artifact?: { projectId: string; runtimePkg?: string };
   assets?: { id: string; versionId: string; kind: string; url: string; ghOwner?: string; ghRepo?: string; ghReleaseTag?: string; sha256: string; assetName?: string }[];
-  versions?: { id: string; version: string; formatVer: string; publisherId?: string; publisher?: { id: string; login: string; avatar: string }; minAppVer: string; maxAppVer?: string; apiVersion?: string; changelog?: string; installConfig?: string; runtimePackageId?: string; stateCode?: string; publishedAt?: string }[];
-  latestVersion?: { id: string; version: string; formatVer: string; publisherId?: string; publisher?: { id: string; login: string; avatar: string }; minAppVer: string; maxAppVer?: string; apiVersion?: string; changelog?: string; installConfig?: string; runtimePackageId?: string; stateCode?: string; publishedAt?: string };
+  versions?: { id: string; version: string; formatVer: string; publisherId?: string; publisher?: { id: string; login: string; avatar: string }; minAppVer: string; maxAppVer?: string; apiVersion?: string; supportedPlatforms?: string[]; changelog?: string; installConfig?: string; runtimePackageId?: string; stateCode?: string; publishedAt?: string }[];
+  latestVersion?: { id: string; version: string; formatVer: string; publisherId?: string; publisher?: { id: string; login: string; avatar: string }; minAppVer: string; maxAppVer?: string; apiVersion?: string; supportedPlatforms?: string[]; changelog?: string; installConfig?: string; runtimePackageId?: string; stateCode?: string; publishedAt?: string };
   reactions?: { reaction: string; total: number }[];
   downloads?: number;
   downloadCount?: number;
@@ -162,6 +162,7 @@ export function buildEntryFromSnapshot(entry: Row, snap: BuildSnapshot, index?: 
       ...(publisherInfo ? { publisher: publisherInfo } : {}),
       ...(rowOptionalText(version, 'max_app_ver') ? { maxAppVer: rowText(version, 'max_app_ver') } : {}),
       ...(rowOptionalText(version, 'api_version') ? { apiVersion: rowText(version, 'api_version') } : {}),
+      ...versionPlatforms(version),
       ...(rowOptionalText(version, 'changelog') ? { changelog: rowText(version, 'changelog') } : {}),
       ...(repoVersion && rowOptionalText(repoVersion, 'install_config') ? { installConfig: rowText(repoVersion, 'install_config') } : {}),
       ...(rowOptionalText(version, 'runtime_pkg') ? { runtimePackageId: rowText(version, 'runtime_pkg') } : {}),
@@ -178,6 +179,7 @@ export function buildEntryFromSnapshot(entry: Row, snap: BuildSnapshot, index?: 
       ...(latestPublisher ? { publisher: latestPublisher } : {}),
       ...(rowOptionalText(latest, 'max_app_ver') ? { maxAppVer: rowText(latest, 'max_app_ver') } : {}),
       ...(rowOptionalText(latest, 'api_version') ? { apiVersion: rowText(latest, 'api_version') } : {}),
+      ...versionPlatforms(latest),
       ...(rowOptionalText(latest, 'changelog') ? { changelog: rowText(latest, 'changelog') } : {}),
       ...(repoVersion && rowOptionalText(repoVersion, 'install_config') ? { installConfig: rowText(repoVersion, 'install_config') } : {}),
       ...(rowOptionalText(latest, 'runtime_pkg') ? { runtimePackageId: rowText(latest, 'runtime_pkg') } : {}),

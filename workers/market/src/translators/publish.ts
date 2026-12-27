@@ -40,6 +40,7 @@ interface ArtifactPublishInput {
   maxAppVer?: string;
   changelog?: string;
   apiVersion?: string;
+  supportedPlatforms?: string[];
   projectKey: string;
   runtimePackageId: string;
   allowPublicUpdates?: boolean;
@@ -169,6 +170,7 @@ export function publishArtifactMutation(input: ArtifactPublishInput): MarketMuta
         minAppVer: input.minAppVer,
         ...(input.maxAppVer !== undefined ? { maxAppVer: input.maxAppVer } : {}),
         ...(input.apiVersion !== undefined ? { apiVersion: input.apiVersion } : {}),
+        ...(input.supportedPlatforms ? { supportedPlatforms: input.supportedPlatforms } : {}),
         runtimePkg: input.runtimePackageId,
         stateCode: 'pending',
         ...(input.changelog !== undefined ? { changelog: input.changelog } : {}),
