@@ -73,6 +73,14 @@ async function read_preview(params) {
 exports.read_preview = read_preview;
 ```
 
+## Declaring supported platforms in Operit 2
+
+Add `"supported_platforms": ["android", "web"]` to the root of `METADATA`. Replace the example with the platforms tested for this release. Valid IDs are `android`, `ios`, `ohos` (OpenHarmony), `windows`, `macos`, `linux` and `web`. Omit the field if support is unknown. The API version and platform list are independent.
+
+Use `Tools.Files` for VFS operations and `Tools.Net` for network requests. Keep the terminal for build and packaging tasks. Document any external commands, permissions and platform limits required at runtime.
+
+Clients that support this field preselect the declared platforms when you choose the plugin. Check the actual release file and adjust the selection before publishing. Edits apply only to this market version. An empty selection leaves support unspecified. The recommendation boost grows with the platform coverage of the latest approved release.
+
 ## Take the example apart and understand it
 
 ### `METADATA` describing what
