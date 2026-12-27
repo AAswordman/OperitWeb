@@ -4,7 +4,7 @@
 
 打开 Operit2，点 **开始**。阅读用户协议与隐私政策，同意后继续。
 
-![首次启动时的协议页](/v2content/assets/beginner-tutorial/images/welcome.jpg)
+![首次启动时的协议页](/v2content/assets/beginner-tutorial/images/agreement.png)
 
 第一次用，选 **快速开始**。如果手机上已经配好了二代，电脑想接着用，选 **加入已有设备空间**。
 

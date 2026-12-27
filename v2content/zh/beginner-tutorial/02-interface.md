@@ -2,9 +2,9 @@
 
 左边切换功能，中间选对话，右边聊天。点左侧的对话图标可以收起或展开会话列表。
 
-![聊天界面总览](/v2content/assets/beginner-tutorial/images/overview.png)
+![聊天界面总览](/v2content/assets/beginner-tutorial/images/overview-mobile.png)
 
-[放大查看](/v2content/assets/beginner-tutorial/images/overview.png) · [无标注原图](/v2content/assets/beginner-tutorial/images/light.jpg)
+[横版总览](/v2content/assets/beginner-tutorial/images/overview.png) · [无标注原图](/v2content/assets/beginner-tutorial/images/light.jpg)
 
 ## 会话列表
 
