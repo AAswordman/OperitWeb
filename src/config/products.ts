@@ -50,7 +50,7 @@ export function getOperit2PlatformAssets(release: GitHubRelease, platform: GitHu
   const version = release.tag_name.slice(1);
   const assets = release.assets.flatMap(asset => {
     const match = /^(app|cli)-(android|windows|macos|linux)-(.+)$/.exec(asset.name.slice('operit2-'.length));
-    if (!asset.name.startsWith('operit2-') || !match || match[2] !== platform) return [];
+    if (!asset.browser_download_url || !asset.name.startsWith('operit2-') || !match || match[2] !== platform) return [];
     const ext = ['tar.gz', 'apk', 'msi', 'dmg', 'pkg', 'zip'].find(extension => asset.name.endsWith(`-${version}.${extension}`));
     if (!ext) return [];
     const variant = match[3].slice(0, -(`-${version}.${ext}`.length));
@@ -60,23 +60,6 @@ export function getOperit2PlatformAssets(release: GitHubRelease, platform: GitHu
     return [{ ...asset, kind, label: `${packageType} · ${arch}` }];
   });
   return assets.sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name));
-}
-
-export const OPERIT_V2_PLANNED_TAG = 'v2.0.0-rc.1';
-
-// Canonical package names allow the download controls to be shown before the RC is published.
-export function getPlannedOperit2PlatformAssets(platform: GitHubPlatform, tag = OPERIT_V2_PLANNED_TAG) {
-  const targets: Record<GitHubPlatform, [string, string][]> = {
-    android: [['app-android-arm64-v8a', 'apk']],
-    windows: [['app-windows-x86_64', 'msi'], ['cli-windows-x86_64', 'zip']],
-    linux: [['app-linux-x86_64', 'tar.gz'], ['cli-linux-x86_64', 'tar.gz'], ['cli-linux-aarch64', 'tar.gz']],
-    macos: [['app-macos-universal-sandbox', 'zip']],
-  };
-  const assets = targets[platform].map(([target, extension]) => {
-    const name = `operit2-${target}-${tag.slice(1)}.${extension}`;
-    return { name, browser_download_url: `https://github.com/${PRODUCTS.v2.download.repository}/releases/download/${tag}/${name}` };
-  });
-  return getOperit2PlatformAssets({ tag_name: tag, draft: true, prerelease: tag.includes('-rc.'), assets }, platform);
 }
 
 export interface ProductDefinition {
