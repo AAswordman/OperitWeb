@@ -34,4 +34,4 @@
 
 展开 **设置 → 模型与 AI → 功能模型分配**。哪项功能报错，就检查那一项绑定的供应商、模型和可用额度。只换输入框里的聊天模型，其他功能可能仍在用原来的配置。
 
-[上一篇　初识界面](/#/v2/guide/beginner-tutorial/02-interface) · [下一篇　工作区、身份和设备空间](/#/v2/guide/beginner-tutorial/04-space)
+[上一篇　初识界面](/#/v2/guide/beginner-tutorial/02-interface) · [下一篇　设备空间与多端同步](/#/v2/guide/beginner-tutorial/04-space)
