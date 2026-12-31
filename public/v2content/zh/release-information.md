@@ -2,7 +2,7 @@
 
 ## 下载与发布
 
-Operit 2 是全平台产品，现已进入 RC 发布阶段。Android 与桌面平台可前往[二代下载页](/#/v2/download)获取 GitHub 发布的安装包；iOS 通过 [TestFlight](https://testflight.apple.com/join/hzq2xRrH) 安装，鸿蒙通过 [AppGallery](https://appgallery.huawei.com/link/invite-test-wap?taskId=64c7f03baa86d8c6a4c6da2193709abf&invitationCode=8QNRtfNMcoi) 安装。
+Operit 2 是全平台产品，现已进入 RC 发布阶段。Android 与桌面平台可前往[二代下载页](/#/v2/download)获取 GitHub 发布的安装包；iOS 通过 [TestFlight](https://testflight.apple.com/join/hzq2xRrH) 安装，鸿蒙通过 [AppGallery](https://appgallery.huawei.com/link/invite-test-wap?taskId=f380015ad409851db70769e1fe78bf16&invitationCode=8QNRtfNMcoi) 安装。
 
 RC 是正式发布前的候选版本，各平台的安装包及发布说明以 GitHub 为准。
 
