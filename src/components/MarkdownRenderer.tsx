@@ -61,8 +61,8 @@ const LazyImage: React.FC<React.ComponentProps<typeof Image> & { eager?: boolean
 
   return (
     <div ref={imgRef} className="lazy-image-wrapper">
-      {isInView ? (
-        <Image {...props} />
+      {eager || isInView ? (
+        <Image {...props} loading={eager ? 'eager' : props.loading} />
       ) : (
         <div className="lazy-image-placeholder">
           <Spin size="small" />
@@ -93,6 +93,7 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, san
   const navigate = useNavigate();
   const location = useLocation();
   const screenshotMode = new URLSearchParams(location.search).get('mode') === 'screenshot';
+  const tutorialExport = screenshotMode && file.startsWith('v2content/beginner-tutorial/');
   const markdownBodyRef = useRef<HTMLDivElement>(null);
   const contentLanguage = resolvedPath?.split('/')[1] === 'zh' ? 'zh-CN' : language;
 
@@ -223,9 +224,6 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, san
       const minimumTailHeight = 600;
       const tableSplitTargetHeight = 900;
       const isHeadingTag = (tagName: string) => /^H[1-6]$/i.test(tagName);
-      const blockNodes = Array.from(node.children).filter(
-        (child): child is HTMLElement => child instanceof HTMLElement && child.offsetHeight > 0,
-      );
       const exportRoot = document.createElement('div');
       exportRoot.className = 'markdown-export-stage';
       document.body.appendChild(exportRoot);
@@ -234,6 +232,10 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, san
         const container = document.createElement('div');
         container.className = 'markdown-body markdown-body-screenshot markdown-body-export';
         container.style.width = `${node.clientWidth}px`;
+        if (tutorialExport) {
+          container.dataset.tutorialExport = 'true';
+          container.style.width = '640px';
+        }
         container.style.maxWidth = 'none';
         container.style.background = '#ffffff';
         return container;
@@ -380,7 +382,21 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, san
         return segmentBlocks.length > 1 ? segmentBlocks : [createRegularExportBlock(table)];
       };
 
+      // Measure at the final export width even when exporting from a phone.
+      const layout = tutorialExport ? createExportContainer() : node;
+      if (tutorialExport) {
+        layout.append(...Array.from(node.children, child => child.cloneNode(true)));
+        exportRoot.appendChild(layout);
+        await waitForImages(layout);
+      }
+      const blockNodes = Array.from(layout.children).filter(
+        (child): child is HTMLElement => child instanceof HTMLElement && child.offsetHeight > 0,
+      );
       const exportBlocks = blockNodes.flatMap((child) => {
+        if (tutorialExport && child.classList.contains('markdown-table-scroll')) {
+          const table = child.querySelector('table');
+          if (table) return buildSplitTableBlocks(table);
+        }
         if (child instanceof HTMLTableElement && getOuterHeight(child) > tableSplitTargetHeight) {
           return buildSplitTableBlocks(child);
         }
@@ -474,7 +490,7 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, san
             backgroundColor: '#ffffff',
             useCORS: true,
             logging: false,
-            scale: 1,
+            scale: tutorialExport ? 2 : 1,
             width: exportWidth,
             height: exportHeight,
             windowWidth: Math.max(window.innerWidth, exportWidth),
@@ -549,6 +565,7 @@ const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ file, language, san
 
       <div
         ref={markdownBodyRef}
+        data-tutorial-export={tutorialExport || undefined}
         lang={contentLanguage}
         className={screenshotMode ? 'markdown-body markdown-body-screenshot' : 'markdown-body'}
       >

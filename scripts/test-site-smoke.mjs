@@ -196,6 +196,8 @@ try {
     ['/v1/guide/reference/basic-config/model-config', '模型'],
     ['/v2/guide', 'Operit 2 使用教程'],
     ['/v2/guide/release-information', '发布说明'],
+    ['/v2/guide/beginner-tutorial/01-quick-start', '快速开始'],
+    ['/v2/guide/beginner-tutorial/02-interface', '初识界面'],
     ['/developers/plugins', '插件'],
   ]) {
     await check(`loads documentation at ${path}`, async () => {

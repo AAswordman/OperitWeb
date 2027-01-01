@@ -1,3 +1,4 @@
+import { imageKey, syncIndexes } from './acceleration.js';
 import { MarketError, isoNow, revisionSubmissionAvailableAt } from './shared.js';
 import { buildEntryFromSnapshot, createBuildSnapshotIndex } from './store/renderers/entryBundle.js';
 import type { BuildSnapshot, MarketEnv, MarketStore, ProjectionPlan, R2WriteStat, Row } from './types.js';
@@ -29,6 +30,26 @@ async function withBuildLock<T>(store: MarketStore, action: () => Promise<T>): P
     throw new MarketError('build_busy', 'Another projection build is running', 409);
   }
   try { return await action(); } finally { await store.d1.releaseBuildLock(owner); }
+}
+
+/** Rebuild only public image-bearing views, without changing D1 or private projections. */
+export async function refreshAcceleration(env: MarketEnv, force = false) {
+  const store = requireStore(env);
+  return withBuildLock(store, async () => {
+    const { images, assets } = env.MARKET_CNB_ACCELERATION === '1'
+      ? await syncIndexes(store.r2) : { images: {}, assets: 0 };
+    const applied = 'market/v2/acceleration/applied.json';
+    const result = { ok: true, assets, images: Object.keys(images).length, materialized: 0 };
+    if (!force && JSON.stringify(await store.r2.readJson(applied)) === JSON.stringify(images)) return result;
+    await store.r2.writeJson(imageKey, images);
+    const snap = await store.loadBuildSnapshot();
+    const index = createBuildSnapshotIndex(snap);
+    const shards = new Set(snap.entries.map(entry => entryShardOf(rowText(entry, 'id'))));
+    result.materialized += await buildEntryShards(snap, index, store.r2, store.projectionRegistry, shards);
+    result.materialized += await buildAllListPages(snap, index, store.r2, store.projectionRegistry);
+    await store.r2.writeJson(applied, images);
+    return result;
+  });
 }
 
 async function buildR2(env: MarketEnv): Promise<{ ok: true; materialized: number }> {

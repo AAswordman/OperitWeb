@@ -1,3 +1,4 @@
+import { v2Tutorials } from '../config/v2Tutorials';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import DocsLayout from '../layouts/DocsLayout';
 import { PRODUCTS } from '../config/products';
@@ -14,6 +15,10 @@ export default function GuideV2Page({ language }: { language: Language }) {
           <span className="docs-nav-label">{zh ? '开始使用' : 'GETTING STARTED'}</span>
           <NavLink end to={product.guidePath}>{zh ? '欢迎与版本说明' : 'Welcome & versions'}</NavLink>
           <NavLink to={`${product.guidePath}/release-information`}>{zh ? '发布说明' : 'Release notes'}</NavLink>
+          <span className="docs-nav-label">{zh ? '二代教程' : 'GUIDES IN CHINESE'}</span>
+          {v2Tutorials.map(({ slug, ...title }) => (
+            <NavLink key={slug} to={`${product.guidePath}/beginner-tutorial/${slug}`}>{title[language]}</NavLink>
+          ))}
         </nav>
     </>}
   ><Outlet /></DocsLayout>;

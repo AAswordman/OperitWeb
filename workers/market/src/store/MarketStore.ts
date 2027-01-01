@@ -1,3 +1,4 @@
+import { publicProjections } from '../acceleration.js';
 import { createD1Backend } from './backend/D1Backend.js';
 import { createR2Backend } from './backend/R2Backend.js';
 import { createObjectRegistry } from './registry/ObjectRegistry.js';
@@ -8,7 +9,7 @@ import type { D1Backend, JsonObject, MarketEnv, MarketMutation, MarketStore, Pro
 
 export function createMarketStore(env: MarketEnv): MarketStore {
   const d1: D1Backend = env.d1Backend ?? createD1Backend(requireDb(env));
-  const r2: R2Backend = env.r2Backend ?? createR2Backend(requireBucket(env));
+  const r2: R2Backend = publicProjections(env.r2Backend ?? createR2Backend(requireBucket(env)), env.MARKET_CNB_ACCELERATION === '1');
   const objectRegistry = env.objectRegistry ?? createObjectRegistry();
   const projectionRegistry = env.projectionRegistry ?? createProjectionRegistry();
 

@@ -485,3 +485,29 @@
 .markdown-table-scroll { max-width: 100%; overflow-x: auto; margin-bottom: 20px; }
 .markdown-table-scroll table { margin-bottom: 0; }
 .screenshot-mode .markdown-table-scroll { overflow: visible; }
+
+/* The desktop screens in the Operit 2 guide need the whole page width. */
+.markdown-body[data-tutorial-export] .paragraph-with-image .lazy-image-wrapper {
+  width: 100%;
+}
+.markdown-body-export[data-tutorial-export] {
+  padding: 24px;
+  font-size: 21px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.markdown-body-export[data-tutorial-export] > :first-child { margin-top: 0; }
+.markdown-body-export[data-tutorial-export] :is(th, td) {
+  padding: 8px;
+  font-size: 19px;
+  background: #fff;
+}
+.markdown-body-export[data-tutorial-export] th { background: #edf2f7; }
+.markdown-body-export[data-tutorial-export] pre,
+.markdown-body-export[data-tutorial-export] pre * {
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere;
+  color: #152536 !important;
+  background: #f2f5f9 !important;
+  text-shadow: none !important;
+}

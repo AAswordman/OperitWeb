@@ -1,3 +1,5 @@
+import { imageResponse } from './acceleration.js';
+import { refreshAcceleration } from './build.js';
 import { handleAuthGithub, requireAdminToken } from './auth.js';
 import { handleGitHubOAuthCallback, handleGitHubOAuthClaim, handleGitHubOAuthComplete, handleGitHubOAuthStart } from './oauth.js';
 import { createAgentRoutes } from './agent.js';
@@ -44,6 +46,7 @@ const v1 = createV1Routes();
 
 function ensureStore(env: MarketEnv): MarketEnv {
   if (!env.store) {
+    env = { ...env };
     // Map CF binding names to the property names expected by MarketStore/downstream
     if (!env.db && (env as Record<string, unknown>).OPERIT_MARKET_DB) {
       env.db = (env as Record<string, unknown>).OPERIT_MARKET_DB as MarketEnv['db'];
@@ -99,6 +102,11 @@ export default {
     const storeEnv = ensureStore(env);
     const interact = createInteractRoutes();
     try {
+      if (controller.cron === '40 */6 * * *') {
+        await recordCronStep(log, 'refreshAcceleration', () => refreshAcceleration(storeEnv), env);
+        log.ok = true;
+        return;
+      }
       if (controller.cron === '*/5 * * * *') {
         const scheduled = new Date(controller.scheduledTime ?? Date.now());
         if (scheduled.getUTCMinutes() === 0 && scheduled.getUTCHours() % 6 === 0) {
@@ -206,6 +214,13 @@ async function routeV2(pathname: string, request: Request, env: MarketEnv, ctx: 
   if (pathname.includes('/entries/') && pathname.endsWith('/reactions') && request.method === 'POST') return interact.reactToEntry(request, storeEnv);
   if (pathname.includes('/assets/') && pathname.endsWith('/download')) return interact.downloadAsset(request, storeEnv);
   if (pathname === '/market/v2/notifications' && request.method === 'GET') return interact.listNotifications(request, storeEnv);
+  if (pathname === '/market/v2/admin/refresh-acceleration' && request.method === 'POST') {
+    await requireAdminToken(request, env);
+    return refreshAcceleration(storeEnv, true);
+  }
+  if (pathname.startsWith('/market/v2/images/') && ['GET', 'HEAD'].includes(request.method)) {
+    return imageResponse(request, pathname.slice('/market/v2/images/'.length));
+  }
   if (pathname === '/market/v2/build' && request.method === 'POST') {
     await requireAdminToken(request, env);
     return build.buildR2(storeEnv);

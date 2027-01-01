@@ -1,3 +1,4 @@
+import { downloadTarget } from './acceleration.js';
 import { assertAuthorActive, requireSession, upsertAuthorFromSession } from './auth.js';
 import { MarketError, extractIdFromPath, requireString, sha256Sync, validateAllowedUrlHost } from './shared.js';
 import { commentCreateMutation, commentHideMutation, commentUpdateMutation } from './translators/comment.js';
@@ -135,7 +136,9 @@ async function downloadAsset(request: Request, env: MarketEnv): Promise<Response
   const dayBucket = utcDayBucket();
   const actorHash = await hashForAnalytics(`download:${assetId}:${clientFingerprint(request, env)}`);
   env.MARKET_ANALYTICS?.writeDataPoint?.({ blobs: ['v2', 'download', item.type, item.entryId, assetId, actorHash, dayBucket], doubles: [1, Date.now()], indexes: [item.entryId] });
-  return redirectAssetDownload(assetId, { url: assetUrl, sha256: item.sha256, assetName: item.assetName });
+  const url = env.MARKET_CNB_ACCELERATION === '1'
+    ? await downloadTarget(store, assetId, item.sha256, assetUrl) : assetUrl;
+  return redirectAssetDownload(assetId, { url, sha256: item.sha256, assetName: item.assetName });
 }
 
 function redirectAssetDownload(assetId: string, item: { url: string; sha256?: string; assetName?: string }): Response {
