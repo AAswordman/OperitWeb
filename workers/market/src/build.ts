@@ -40,13 +40,24 @@ export async function refreshAcceleration(env: MarketEnv, force = false) {
       ? await syncIndexes(store.r2) : { images: {}, assets: 0 };
     const applied = 'market/v2/acceleration/applied.json';
     const result = { ok: true, assets, images: Object.keys(images).length, materialized: 0 };
-    if (!force && JSON.stringify(await store.r2.readJson(applied)) === JSON.stringify(images)) return result;
+    const previous = await store.r2.readJson(applied) as Record<string, string> | null;
+    const changed = new Set([...Object.keys(previous ?? {}), ...Object.keys(images)]
+      .filter(url => force || previous?.[url] !== images[url]));
+    if (!force && previous && !changed.size) return result;
     await store.r2.writeJson(imageKey, images);
     const snap = await store.loadBuildSnapshot();
     const index = createBuildSnapshotIndex(snap);
-    const shards = new Set(snap.entries.map(entry => entryShardOf(rowText(entry, 'id'))));
+    const affected = new Set<string>();
+    for (const entry of snap.entries) {
+      if (rowText(entry, 'state_code') !== 'approved') continue;
+      const body = rowText(entry, 'description') + '\n' + rowText(entry, 'detail');
+      if (changed.has(rowText(entry, 'logo_url')) || body.match(/https:\/\/[^"'\s)>]+/gi)?.some(url => changed.has(url))) {
+        affected.add(rowText(entry, 'id'));
+      }
+    }
+    const shards = new Set([...affected].map(entryShardOf));
     result.materialized += await buildEntryShards(snap, index, store.r2, store.projectionRegistry, shards);
-    result.materialized += await buildAllListPages(snap, index, store.r2, store.projectionRegistry);
+    result.materialized += await buildAllListPages(snap, index, store.r2, store.projectionRegistry, affected);
     await store.r2.writeJson(applied, images);
     return result;
   });
@@ -513,7 +524,7 @@ async function fullBuildLocked(store: MarketStore): Promise<{ ok: true; material
   return { ok: true, materialized: count };
 }
 
-async function buildAllListPages(snap: BuildSnapshot, index: ReturnType<typeof createBuildSnapshotIndex>, r2: MarketStore['r2'], registry: MarketStore['projectionRegistry']): Promise<number> {
+async function buildAllListPages(snap: BuildSnapshot, index: ReturnType<typeof createBuildSnapshotIndex>, r2: MarketStore['r2'], registry: MarketStore['projectionRegistry'], affected?: Set<string>): Promise<number> {
   const pageSize = 100;
   let count = 0;
   const writes: Promise<string>[] = [];
@@ -548,13 +559,15 @@ async function buildAllListPages(snap: BuildSnapshot, index: ReturnType<typeof c
     const totalPages = Math.max(1, Math.ceil(approved.length / pageSize));
     for (let page = 1; page <= totalPages; page++) {
       const slice = approved.slice((page - 1) * pageSize, page * pageSize);
+      const originPage = !list.type && !list.categoryId && sort === 'downloads';
+      if (affected && !originPage && !slice.some(entry => affected.has(rowText(entry, 'id')))) continue;
       const items = slice.map((entry) => buildEntryFromSnapshot(entry, snap, index));
       const key = registry.keyOf('list.page', { list, sort, page });
       writes.push(r2.writeJson(key, {
         ok: true, marketVersion: 2, generatedAt: isoNow(),
         list, sort, page, pageSize, total: approved.length, items,
       }));
-      if (writes.length === 6) await Promise.all(writes.splice(0));
+      if (writes.length === 3) await Promise.all(writes.splice(0));
       count++;
     }
     }
@@ -591,7 +604,7 @@ async function buildEntryShards(
     writes.push(r2.writeJson(registry.keyOf('entry.shard', { shard }), {
       ok: true, marketVersion: 2, generatedAt: isoNow(), shard, entriesById,
     }));
-    if (writes.length === 6) await Promise.all(writes.splice(0));
+    if (writes.length === 3) await Promise.all(writes.splice(0));
     count++;
   }
   await Promise.all(writes);
