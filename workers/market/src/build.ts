@@ -516,6 +516,7 @@ async function fullBuildLocked(store: MarketStore): Promise<{ ok: true; material
 async function buildAllListPages(snap: BuildSnapshot, index: ReturnType<typeof createBuildSnapshotIndex>, r2: MarketStore['r2'], registry: MarketStore['projectionRegistry']): Promise<number> {
   const pageSize = 100;
   let count = 0;
+  const writes: Promise<string>[] = [];
   const reactionTotals = reactionTotalsByEntry(snap, index);
   const downloadsByEntry = downloadsByEntryId(index);
   const listScopes = buildListScopes(snap);
@@ -549,15 +550,17 @@ async function buildAllListPages(snap: BuildSnapshot, index: ReturnType<typeof c
       const slice = approved.slice((page - 1) * pageSize, page * pageSize);
       const items = slice.map((entry) => buildEntryFromSnapshot(entry, snap, index));
       const key = registry.keyOf('list.page', { list, sort, page });
-      await r2.writeJson(key, {
+      writes.push(r2.writeJson(key, {
         ok: true, marketVersion: 2, generatedAt: isoNow(),
         list, sort, page, pageSize, total: approved.length, items,
-      });
+      }));
+      if (writes.length === 6) await Promise.all(writes.splice(0));
       count++;
     }
     }
   }
 
+  await Promise.all(writes);
   return count;
 }
 
@@ -581,14 +584,17 @@ async function buildEntryShards(
   }
 
   let count = 0;
+  const writes: Promise<string>[] = [];
   for (const [shard, entries] of entriesByShard) {
     const entriesById: Record<string, unknown> = {};
     for (const entry of entries) entriesById[rowText(entry, 'id')] = buildEntryFromSnapshot(entry, snap, index);
-    await r2.writeJson(registry.keyOf('entry.shard', { shard }), {
+    writes.push(r2.writeJson(registry.keyOf('entry.shard', { shard }), {
       ok: true, marketVersion: 2, generatedAt: isoNow(), shard, entriesById,
-    });
+    }));
+    if (writes.length === 6) await Promise.all(writes.splice(0));
     count++;
   }
+  await Promise.all(writes);
   return count;
 }
 
