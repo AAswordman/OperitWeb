@@ -9,7 +9,7 @@ export interface GitHubReleaseSource {
 }
 
 export const OPERIT_V2_TESTFLIGHT_URL = 'https://testflight.apple.com/join/hzq2xRrH';
-export const OPERIT_V2_HARMONYOS_BETA_URL = 'https://appgallery.huawei.com/link/invite-test-wap?taskId=f380015ad409851db70769e1fe78bf16&invitationCode=8QNRtfNMcoi';
+export const OPERIT_V2_HARMONYOS_BETA_URL = 'https://appgallery.huawei.com/link/invite-test-wap?taskId=f380015ad409851db70769e1fe78bf16';
 export type GitHubPlatform = 'android' | 'windows' | 'macos' | 'linux';
 export type DownloadPlatform =
   | { id: GitHubPlatform; name: string; channel: 'github' }
