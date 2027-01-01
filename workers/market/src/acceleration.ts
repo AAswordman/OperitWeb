@@ -12,7 +12,7 @@ type Images = Record<string, string>;
 
 /** Fetch only the two fixed public indexes, never a mirror-provided redirect URL. */
 async function readIndex(name: string) {
-  const res = await fetch(raw + name, { redirect: 'error', signal: AbortSignal.timeout(20000) });
+  const res = await fetch(raw + name, { redirect: 'manual', signal: AbortSignal.timeout(20000) });
   if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
   const data = await res.json() as Record<string, { sha256: string; path: string }>;
   if (!data || Array.isArray(data) || !Object.keys(data).length) throw new Error(`Invalid ${name}`);
@@ -83,7 +83,7 @@ export async function imageResponse(request: Request, file: string) {
   if (!request.headers.has('origin') && !request.headers.has('sec-fetch-mode')) {
     return new Response(null, {status: 302, headers: {location: url, 'cache-control': 'no-store'}});
   }
-  const res = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(20000) });
+  const res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(20000) });
   if (!res.ok) throw new MarketError('not_found', 'Image unavailable', 404);
   const mime: Record<string, string> = {svg: 'image/svg+xml', jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif'};
   return new Response(res.body, { headers: {
