@@ -2245,3 +2245,46 @@ test('usage stats track D1+R2 operations for free limit estimation', async () =>
 
   afterTest(ctx);
 });
+
+test('CNB projections preserve catalog origins and bind redirects to the approved asset digest', async t => {
+  const ctx = await makeEnv();
+  t.after(() => afterTest(ctx));
+  const { env, db, r2 } = ctx;
+  const { createEntryRoutes } = await import('../dist/entry.js');
+  const { refreshAcceleration } = await import('../dist/build.js');
+  const { default: worker } = await import('../dist/index.js');
+  const routes = createEntryRoutes();
+  const pub = await publishScriptArtifact(routes, env, createSession(GITHUB_ID_PUBLISHER, 'pub1'), '1.0.0', 'package.mirror', { type: 'package', formatVer: 'toolpkg_v2', logo: true });
+  await approveEntry(routes, env, pub);
+  const source = logoUrlOf(db, pub.entryId);
+  const plan = { projection: 'list.page', scope: {list: {}, sort: 'downloads', page: 1} };
+  await env.store.materialize(plan);
+  const key = 'market/v2/lists/all/downloads/page-1.json';
+  const asset = r2.readJson(key).items[0].assets[0];
+  const get = () => worker.fetch(new Request(`https://api.operit.app/market/v2/assets/${asset.id}/download`), env, {});
+  await env.store.materialize({projection: 'asset.detail', scope: {assetId: asset.id}});
+  const file = `${SHA_A}.svg`;
+  const indexes = { 'index.json': { [asset.id]: {sha256: asset.sha256, downloadUrl: 'https://invalid.example'} }, 'images.json': { [source]: {sha256: SHA_A, path: `images/${file}`} } };
+  t.mock.method(globalThis, 'fetch', async url => Response.json(indexes[url.split('/').pop()]));
+  env.MARKET_CNB_ACCELERATION = '1';
+  env.store = createMarketStore(env);
+  await refreshAcceleration(env);
+  assert.equal(logoUrlOf(db, pub.entryId), source);
+  assert.equal(r2.readJson(key.replace('v2/', 'v2/origin/')).items[0].logoUrl, source);
+  const mirror = `https://api.operit.app/market/v2/images/${file}`;
+  assert.equal(r2.readJson(`market/v2/entries/${entryShardOf(pub.entryId)}.json`).entriesById[pub.entryId].logoUrl, mirror);
+  await env.store.materialize(plan);
+  assert.equal(r2.readJson(key).items[0].logoUrl, mirror);
+  assert.equal(r2.readJson(key).items[0].assets[0].url, asset.url);
+  const response = await get();
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), `https://cnb.cool/luojiaping/OperitMarketCache/-/lfs/${asset.sha256}`);
+  assert.equal(response.headers.get('x-operit-market-sha256'), asset.sha256);
+  indexes['index.json'][asset.id].sha256 = 'b'.repeat(64);
+  await refreshAcceleration(env);
+  assert.equal((await get()).headers.get('location'), asset.url);
+  env.MARKET_CNB_ACCELERATION = '0';
+  env.store = createMarketStore(env);
+  await refreshAcceleration(env);
+  assert.equal(r2.readJson(key).items[0].logoUrl, source);
+});

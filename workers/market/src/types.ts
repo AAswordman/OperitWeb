@@ -35,6 +35,7 @@ export interface AnalyticsLike {
 }
 
 export interface MarketEnv {
+  MARKET_CNB_ACCELERATION?: string;
   db?: D1DatabaseLike;
   r2?: R2BucketLike;
   MARKET_STATS_BUCKET?: R2BucketLike;
